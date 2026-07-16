@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country, Poste, Site } from '../types';
+import { ITALY_ENABLED } from '../config';
 
 let map: L.Map | null = null;
 let mapCountry: Country | null = null;
@@ -53,7 +54,7 @@ function initMap(country: Country): L.Map {
   });
 
   // L'ortho IGN ne couvre que la France : en Italie on part sur le plan OSM.
-  if (country === 'it') {
+  if (ITALY_ENABLED && country === 'it') {
     plan.addTo(m);
     L.control.layers({ 'Plan': plan }, { 'Cadastre (catasto)': catastoItLayer() }, { collapsed: true }).addTo(m);
     return m;

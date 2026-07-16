@@ -13,7 +13,7 @@ import { renderDiagnostic, renderDiagnosticScan, markScan, renderDiagnosticError
 import { renderSurelevation, renderSiteAltitude } from './ui/surelevation';
 import { initPortfolio } from './ui/portfolio';
 import { DEMO_SITES, type DemoSiteCache } from './demo/demoData';
-import { FEATURES } from './config';
+import { FEATURES, ITALY_ENABLED } from './config';
 import type { Country, Criterion, Poste, Site } from './types';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -71,9 +71,13 @@ function setCountry(c: Country): void {
   renderExamples();
 }
 
-document.querySelectorAll<HTMLButtonElement>('.cty').forEach(btn => {
-  btn.addEventListener('click', () => setCountry((btn.dataset['cty'] as Country) ?? 'fr'));
-});
+// Sélecteur de pays : présent uniquement dans les builds où l'Italie est activée.
+if (ITALY_ENABLED) {
+  $('country-sel').classList.remove('hidden');
+  document.querySelectorAll<HTMLButtonElement>('.cty').forEach(btn => {
+    btn.addEventListener('click', () => setCountry((btn.dataset['cty'] as Country) ?? 'fr'));
+  });
+}
 renderExamples();
 
 function showResults(): void {
@@ -106,7 +110,7 @@ window.addEventListener('afterprint', () => {
 // Bloc latéral : postes électriques à proximité, numérotés comme sur la carte.
 function renderPostes(el: HTMLElement, postes: Poste[]): void {
   const head = '<div class="postes-head">Postes électriques à proximité</div>';
-  if (country === 'it') {
+  if (ITALY_ENABLED && country === 'it') {
     el.innerHTML = `${head}<div class="postes-empty">Données du réseau de distribution non ouvertes en Italie — à vérifier auprès du distributeur local.</div>`;
     return;
   }
@@ -158,7 +162,7 @@ async function run() {
       if (!q) { statusEl.textContent = 'Saisis une adresse ou des coordonnées.'; return; }
       const coords = parseCoords(q);
       statusEl.textContent = coords ? 'Localisation des coordonnées…' : 'Géocodage de l\'adresse…';
-      if (country === 'it') {
+      if (ITALY_ENABLED && country === 'it') {
         site = coords ? await reverseGeocodeIT(coords.lat, coords.lon) : await geocodeIT(q);
       } else {
         site = coords ? await reverseGeocode(coords.lat, coords.lon) : await geocode(q);
@@ -168,7 +172,7 @@ async function run() {
     showResults();
 
     // Italie : ni réseau ni urbanisme en open data → pipeline dédié.
-    if (country === 'it') {
+    if (ITALY_ENABLED && country === 'it') {
       renderMap(site, [], 'it');
       renderPostes($('postes-block'), []);
       $('map-meta').innerHTML = '';
