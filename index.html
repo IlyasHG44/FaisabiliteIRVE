@@ -32,6 +32,10 @@
             <span class="brand-name">SAFI</span>
             <span class="brand-tag">Système d'Aide à la Faisabilité IRVE</span>
           </div>
+          <div class="country-sel" id="country-sel" role="group" aria-label="Pays">
+            <button type="button" class="cty is-on" data-cty="fr">🇫🇷 France</button>
+            <button type="button" class="cty" data-cty="it">🇮🇹 Italia</button>
+          </div>
           <button id="demo-btn" class="ghost-btn" type="button">Mode démo</button>
         </div>
         <div id="demo-picker" class="demo-picker hidden"></div>
@@ -50,12 +54,7 @@
       </div>
 
       <div class="home-row">
-        <div class="examples">
-          <span>Exemples</span>
-          <button class="ex" data-q="Place du Capitole 31000 Toulouse">Toulouse</button>
-          <button class="ex" data-q="Place Bellecour 69002 Lyon">Lyon</button>
-          <button class="ex" data-q="48.8566, 2.3522">Coordonnées GPS</button>
-        </div>
+        <div class="examples" id="examples"></div>
         <label class="radius-ctl">Rayon
           <select id="radius">
             <option value="1000">1 km</option>

@@ -1,4 +1,4 @@
-import type { Consequence, Criterion, RiskLevel } from '../types';
+import type { Consequence, Country, Criterion, RiskLevel } from '../types';
 import { FEATURES } from '../config';
 
 // Étiquettes d'impact — on montre la conséquence (output), jamais la source (comment).
@@ -26,9 +26,9 @@ const LEVEL_GLYPH: Record<RiskLevel, string> = {
 // Regroupement thématique (lecture type rapport)
 const GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Réseau électrique', ids: ['raccordement', 'reseaux'] },
-  { title: 'Risques naturels', ids: ['seisme', 'argiles', 'radon', 'mvt', 'cavites', 'inondation', 'nappe'] },
+  { title: 'Risques naturels', ids: ['seisme', 'argiles', 'radon', 'mvt', 'cavites', 'inondation', 'nappe', 'inondazione', 'frane'] },
   { title: 'Risques technologiques', ids: ['pollution', 'icpe'] },
-  { title: 'Urbanisme & environnement', ids: ['plu', 'prescriptions', 'monument', 'nature'] },
+  { title: 'Urbanisme & environnement', ids: ['plu', 'prescriptions', 'monument', 'nature', 'urbanistica'] },
   { title: 'Marché / concurrence', ids: ['bornes'] },
 ];
 
@@ -126,7 +126,13 @@ const SCAN_SOURCES: [string, string][] = [
   ...(FEATURES.bornes ? [['bornes', 'Bornes de recharge à proximité'] as [string, string]] : []),
 ];
 
-export function renderDiagnosticScan(el: HTMLElement, siteLabel: string): void {
+// L'Italie n'expose ni le réseau ni l'urbanisme en open data : le scan est plus court.
+const SCAN_IT: [string, string][] = [
+  ['risques', 'Aléas naturels (inondation, glissements)'],
+];
+
+export function renderDiagnosticScan(el: HTMLElement, siteLabel: string, country: Country = 'fr'): void {
+  const rows = country === 'it' ? SCAN_IT : SCAN_SOURCES;
   el.className = 'scan-card';
   el.innerHTML = `
     <p class="scan-kicker">Analyse en cours</p>
@@ -134,7 +140,7 @@ export function renderDiagnosticScan(el: HTMLElement, siteLabel: string): void {
     <p class="scan-lead">Interrogation des bases publiques. Aucune décision automatique — l'outil collecte et qualifie.</p>
     <div class="scan-track"><div class="scan-bar" id="scan-bar" style="width:0%"></div></div>
     <ul class="scan-list">
-      ${SCAN_SOURCES.map(([id, label]) =>
+      ${rows.map(([id, label]) =>
         `<li class="scan-row" data-scan="${id}"><span class="scan-dot"></span><span class="scan-label">${label}</span><span class="scan-status">en attente</span></li>`,
       ).join('')}
     </ul>`;

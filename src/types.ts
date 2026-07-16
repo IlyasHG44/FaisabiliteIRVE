@@ -1,8 +1,11 @@
+// Pays couvert. Chaque pays a ses propres sources et ses propres règles.
+export type Country = 'fr' | 'it';
+
 export interface Site {
   lat: number;
   lon: number;
   label: string;
-  citycode?: string; // code INSEE — requis pour les endpoints Géorisques commune
+  citycode?: string; // code commune (INSEE en France, ISTAT en Italie)
 }
 
 export interface Poste {

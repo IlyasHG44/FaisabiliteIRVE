@@ -5,6 +5,8 @@ import { fetchRisks } from './api/georisques';
 import { fetchUrbanisme, fetchNature, fetchPrescriptions } from './api/apicarto';
 import { fetchNearbyStations } from './api/irve';
 import { raccordementCriterion, reseauxCriterion, riskCriteria, urbanismeCriteria, natureCriterion, prescriptionCriterion, bornesCriterion, escalateFeasibility } from './diagnostic/rules';
+import { geocodeIT, reverseGeocodeIT, fetchIdroGeo } from './api/italy';
+import { italyRiskCriteria, italyGapCriteria } from './diagnostic/rulesIT';
 import { initAutocomplete } from './ui/autocomplete';
 import { renderMap, renderOverlays } from './ui/map';
 import { renderDiagnostic, renderDiagnosticScan, markScan, renderDiagnosticError } from './ui/diagnostic';
@@ -12,17 +14,67 @@ import { renderSurelevation, renderSiteAltitude } from './ui/surelevation';
 import { initPortfolio } from './ui/portfolio';
 import { DEMO_SITES, type DemoSiteCache } from './demo/demoData';
 import { FEATURES } from './config';
-import type { Criterion, Poste, Site } from './types';
+import type { Country, Criterion, Poste, Site } from './types';
 
 const $ = (id: string) => document.getElementById(id)!;
 
 let picked: Site | null = null;
+let country: Country = 'fr';
 
+// L'autocomplétion s'appuie sur la BAN (France) : inutile hors de France.
 initAutocomplete(
   $('addr') as HTMLInputElement,
   $('ac'),
   site => { picked = site.lat !== 0 ? site : null; },
 );
+
+const EXAMPLES: Record<Country, [string, string][]> = {
+  fr: [
+    ['Place du Capitole 31000 Toulouse', 'Toulouse'],
+    ['Place Bellecour 69002 Lyon', 'Lyon'],
+    ['48.8566, 2.3522', 'Coordonnées GPS'],
+  ],
+  it: [
+    ['Via Torino 61, Milano', 'Milano'],
+    ['Piazza del Colosseo, Roma', 'Roma'],
+    ['45.4642, 9.1900', 'Coordinate GPS'],
+  ],
+};
+
+const PLACEHOLDER: Record<Country, string> = {
+  fr: "Ex. 22 rue d'Aubervilliers, 75019 Paris — ou 48.8895, 2.3712",
+  it: 'Es. Via Torino 61, Milano — o 45.4642, 9.1900',
+};
+
+function renderExamples(): void {
+  const el = $('examples');
+  el.innerHTML = '<span>Exemples</span>' +
+    EXAMPLES[country].map(([q, lab]) => `<button class="ex" data-q="${q}">${lab}</button>`).join('');
+  el.querySelectorAll<HTMLButtonElement>('.ex').forEach(btn => {
+    btn.addEventListener('click', () => {
+      picked = null;
+      ($('addr') as HTMLInputElement).value = btn.dataset['q'] ?? '';
+      run();
+    });
+  });
+}
+
+function setCountry(c: Country): void {
+  country = c;
+  picked = null;
+  ($('addr') as HTMLInputElement).value = '';
+  ($('addr') as HTMLInputElement).placeholder = PLACEHOLDER[c];
+  $('ac').classList.add('hidden'); // l'autocomplétion BAN ne vaut qu'en France
+  document.querySelectorAll<HTMLButtonElement>('.cty').forEach(b => {
+    b.classList.toggle('is-on', b.dataset['cty'] === c);
+  });
+  renderExamples();
+}
+
+document.querySelectorAll<HTMLButtonElement>('.cty').forEach(btn => {
+  btn.addEventListener('click', () => setCountry((btn.dataset['cty'] as Country) ?? 'fr'));
+});
+renderExamples();
 
 function showResults(): void {
   $('home').classList.add('hidden');
@@ -53,14 +105,42 @@ window.addEventListener('afterprint', () => {
 
 // Bloc latéral : postes électriques à proximité, numérotés comme sur la carte.
 function renderPostes(el: HTMLElement, postes: Poste[]): void {
+  const head = '<div class="postes-head">Postes électriques à proximité</div>';
+  if (country === 'it') {
+    el.innerHTML = `${head}<div class="postes-empty">Données du réseau de distribution non ouvertes en Italie — à vérifier auprès du distributeur local.</div>`;
+    return;
+  }
   if (!postes.length) {
-    el.innerHTML = '<div class="postes-head">Postes électriques à proximité</div><div class="postes-empty">Aucun poste répertorié dans le rayon.</div>';
+    el.innerHTML = `${head}<div class="postes-empty">Aucun poste répertorié dans le rayon.</div>`;
     return;
   }
   const rows = postes.slice(0, 8)
     .map((p, i) => `<li><span class="poste-id">P${i + 1}</span><span class="poste-dist">${Math.round(p.dist)} m</span></li>`)
     .join('');
-  el.innerHTML = `<div class="postes-head">Postes électriques à proximité</div><ul class="postes-list">${rows}</ul>`;
+  el.innerHTML = `${head}<ul class="postes-list">${rows}</ul>`;
+}
+
+// Diagnostic Italie — périmètre restreint (aléas naturels à l'échelle communale).
+async function runDiagnosticIT(site: Site) {
+  const synthEl = $('synth');
+  const themesEl = $('diagnostic');
+  renderDiagnosticScan(synthEl, site.label, 'it');
+  themesEl.innerHTML = '';
+  $('surelevation').classList.add('hidden');
+
+  if (!site.citycode) {
+    renderDiagnosticError(themesEl, 'commune non identifiée pour cette adresse');
+    return;
+  }
+
+  const idro = await fetchIdroGeo(site.citycode)
+    .then(v => { markScan(synthEl, 'risques', true); return v; })
+    .catch(() => { markScan(synthEl, 'risques', false); return null; });
+
+  const built: Criterion[] = [...italyGapCriteria(), reseauxCriterion()];
+  if (idro) built.push(...italyRiskCriteria(idro));
+
+  renderDiagnostic(synthEl, themesEl, escalateFeasibility(built), site.label);
 }
 
 async function run() {
@@ -77,16 +157,24 @@ async function run() {
       const q = ($('addr') as HTMLInputElement).value.trim();
       if (!q) { statusEl.textContent = 'Saisis une adresse ou des coordonnées.'; return; }
       const coords = parseCoords(q);
-      if (coords) {
-        statusEl.textContent = 'Localisation des coordonnées…';
-        site = await reverseGeocode(coords.lat, coords.lon);
+      statusEl.textContent = coords ? 'Localisation des coordonnées…' : 'Géocodage de l\'adresse…';
+      if (country === 'it') {
+        site = coords ? await reverseGeocodeIT(coords.lat, coords.lon) : await geocodeIT(q);
       } else {
-        statusEl.textContent = 'Géocodage de l\'adresse…';
-        site = await geocode(q);
+        site = coords ? await reverseGeocode(coords.lat, coords.lon) : await geocode(q);
       }
     }
     statusEl.textContent = '';
     showResults();
+
+    // Italie : ni réseau ni urbanisme en open data → pipeline dédié.
+    if (country === 'it') {
+      renderMap(site, [], 'it');
+      renderPostes($('postes-block'), []);
+      $('map-meta').innerHTML = '';
+      void runDiagnosticIT(site);
+      return;
+    }
     // Réseau non bloquant : s'il est lent/down, le reste du diagnostic tourne quand même.
     let postes: Poste[] = [];
     let postesOk = true;
@@ -181,13 +269,6 @@ $('top-search').addEventListener('submit', e => {
 });
 
 // Exemples de l'état initial : remplissent le champ et lancent l'analyse
-document.querySelectorAll<HTMLButtonElement>('.ex').forEach(btn => {
-  btn.addEventListener('click', () => {
-    picked = null;
-    ($('addr') as HTMLInputElement).value = btn.dataset['q'] ?? '';
-    run();
-  });
-});
 
 // Mode portefeuille : clic sur une ligne → ouvre le diagnostic détaillé du site
 initPortfolio((adresse: string) => {
@@ -198,7 +279,7 @@ initPortfolio((adresse: string) => {
 
 // ── Mode Démo : rendu instantané depuis le cache (zéro appel API bloquant) ──
 function loadDemo(d: DemoSiteCache): void {
-  picked = null;
+  setCountry('fr'); // les sites en cache sont français
   ($('addr') as HTMLInputElement).value = d.site.label;
   showResults();
 

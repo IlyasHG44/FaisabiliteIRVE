@@ -1,8 +1,9 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { Poste, Site } from '../types';
+import type { Country, Poste, Site } from '../types';
 
 let map: L.Map | null = null;
+let mapCountry: Country | null = null;
 let markerLayer: L.LayerGroup | null = null;
 let overlayLayer: L.LayerGroup | null = null;
 let legend: L.Control | null = null;
@@ -34,16 +35,33 @@ function inondationLayer(): L.TileLayer.WMS {
   });
 }
 
-function initMap(): L.Map {
+// Cartografia catastale italienne (Agenzia delle Entrate, WMS INSPIRE).
+const CATASTO_IT_WMS = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
+
+function catastoItLayer(): L.TileLayer.WMS {
+  return L.tileLayer.wms(CATASTO_IT_WMS, {
+    layers: 'Cartografia_Catastale', format: 'image/png', transparent: true, version: '1.3.0',
+    opacity: 0.75, attribution: '© Agenzia delle Entrate',
+  });
+}
+
+function initMap(country: Country): L.Map {
   const m = L.map('map', { scrollWheelZoom: false });
 
   const plan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '© OpenStreetMap', crossOrigin: true,
   });
+
+  // L'ortho IGN ne couvre que la France : en Italie on part sur le plan OSM.
+  if (country === 'it') {
+    plan.addTo(m);
+    L.control.layers({ 'Plan': plan }, { 'Cadastre (catasto)': catastoItLayer() }, { collapsed: true }).addTo(m);
+    return m;
+  }
+
   const satellite = L.tileLayer(ORTHO_URL, {
     maxZoom: 19, attribution: '© IGN / Géoplateforme', crossOrigin: true,
   });
-
   satellite.addTo(m); // satellite par défaut (effet "vue du ciel")
   L.control.layers(
     { 'Satellite (IGN)': satellite, 'Plan': plan },
@@ -53,8 +71,10 @@ function initMap(): L.Map {
   return m;
 }
 
-export function renderMap(site: Site, postes: Poste[]): void {
-  if (!map) map = initMap();
+export function renderMap(site: Site, postes: Poste[], country: Country = 'fr'): void {
+  // Changement de pays → les fonds de carte diffèrent, on reconstruit la carte.
+  if (map && mapCountry !== country) { map.remove(); map = null; legend = null; }
+  if (!map) { map = initMap(country); mapCountry = country; }
   if (markerLayer) map.removeLayer(markerLayer);
   if (overlayLayer) { map.removeLayer(overlayLayer); overlayLayer = null; }
   markerLayer = L.layerGroup().addTo(map);
