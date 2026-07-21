@@ -170,7 +170,7 @@ export function renderOverlays(o: MapOverlays): void {
   if (o.zone) {
     addGeo([o.zone], { color: '#1f8a4c', weight: 2, fillColor: '#1f8a4c', fillOpacity: 0.06 }, 'Zone PLU');
   }
-  addGeo(o.ppr, { color: '#2f6fb0', weight: 2, fillColor: '#2f6fb0', fillOpacity: 0.18, dashArray: '4,3' }, 'PPR — plan de prévention des risques');
+  addGeo(o.ppr, { color: '#008000', weight: 2, fillColor: '#2f6fb0', fillOpacity: 0.18, dashArray: '4,3' }, 'Emplacement');
   addGeo(o.er, { color: '#b3402a', weight: 2, fillColor: '#b3402a', fillOpacity: 0.28, dashArray: '5,4' }, 'Emplacement réservé — ne pas y implanter d\'ouvrage pérenne');
 
   renderLegend(o);
