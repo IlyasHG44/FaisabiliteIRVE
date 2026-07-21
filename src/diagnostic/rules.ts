@@ -154,16 +154,17 @@ export function riskCriteria(r: RisksRaw): Criterion[] {
     consequences: r.cavitesCount > 0 ? ['financial'] : [],
   });
 
-  // Pollution sols (CASIAS) : 0 ok · 1–2 watch · >2 risk
+  // Pollution sols (CASIAS) : vigilance renforcée — 0 ok · 1–2 à vérifier · ≥3 point d'attention.
+  // La dépollution/diagnostic de sol pèse fortement sur le coût et le planning d'un site.
   const n = r.pollutionSites.length;
   out.push({
     id: 'pollution',
     label: 'Pollution des sols',
-    level: n === 0 ? 'ok' : n <= 2 ? 'watch' : 'risk',
+    level: n === 0 ? 'ok' : n <= 2 ? 'risk' : 'blocker',
     detail: n === 0
       ? 'Aucun ancien site industriel dans 500 m.'
-      : `${n} ancien(s) site(s) industriel(s) dans 500 m (ex. ${r.pollutionSites[0]}).`,
-    consequences: n > 0 ? ['financial'] : [],
+      : `${n} ancien(s) site(s) industriel(s) dans 500 m (ex. ${r.pollutionSites[0]}) — diagnostic de sol (G1/ESA) à prévoir, risque de surcoût et de délai de dépollution.`,
+    consequences: n > 0 ? ['financial', 'delay'] : [],
   });
 
   // ICPE : SEVESO → risk (périmètre/PPRT) · autre ICPE → watch (voisinage) · 0 → ok

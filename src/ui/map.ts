@@ -1,7 +1,40 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country, Poste, Site } from '../types';
+import type { Station } from '../api/irve';
 import { ITALY_ENABLED } from '../config';
+
+// Icônes du design system SAFI (stroke currentColor → coloré via CSS .map-pin).
+const POSTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5 12 4l8 3.5"></path><rect x="4.5" y="7.5" width="15" height="12.5" rx="1"></rect><path d="M12 7.5V20"></path><path d="M8.75 10.5l-1.5 2.75h2.25L8 16"></path><path d="M14.75 11h2.5M14.75 13.5h2.5"></path></svg>';
+const BORNE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"></rect><rect x="9.5" y="6" width="5" height="3.5" rx=".75"></rect><path d="M12.9 12l-1.9 3.4h2.4l-1.9 3.4"></path><path d="M5 21h14"></path></svg>';
+
+function pinIcon(svg: string, cls: string): L.DivIcon {
+  return L.divIcon({ className: '', html: `<span class="map-pin ${cls}">${svg}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+}
+
+const EXPAND_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+const COLLAPSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
+
+// Bouton "agrandir/réduire" : bascule la carte en plein écran (overlay).
+function addExpandControl(m: L.Map): void {
+  const ctrl = new L.Control({ position: 'topright' });
+  ctrl.onAdd = () => {
+    const b = L.DomUtil.create('button', 'map-expand-btn');
+    b.type = 'button';
+    b.title = 'Agrandir la carte';
+    b.innerHTML = EXPAND_SVG;
+    L.DomEvent.disableClickPropagation(b);
+    b.addEventListener('click', () => {
+      const card = document.getElementById('map')?.closest('.safi-card');
+      const on = card?.classList.toggle('map-expanded');
+      b.innerHTML = on ? COLLAPSE_SVG : EXPAND_SVG;
+      b.title = on ? 'Réduire la carte' : 'Agrandir la carte';
+      setTimeout(() => m.invalidateSize(), 60);
+    });
+    return b;
+  };
+  ctrl.addTo(m);
+}
 
 let map: L.Map | null = null;
 let mapCountry: Country | null = null;
@@ -48,6 +81,7 @@ function catastoItLayer(): L.TileLayer.WMS {
 
 function initMap(country: Country): L.Map {
   const m = L.map('map', { scrollWheelZoom: false });
+  addExpandControl(m);
 
   const plan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '© OpenStreetMap', crossOrigin: true,
@@ -81,15 +115,14 @@ export function renderMap(site: Site, postes: Poste[], country: Country = 'fr'):
   markerLayer = L.layerGroup().addTo(map);
 
   L.circleMarker([site.lat, site.lon], {
-    radius: 9, color: '#ffffff', fillColor: '#1f8a4c', fillOpacity: 1, weight: 3,
+    radius: 9, color: '#ffffff', fillColor: '#3547B8', fillOpacity: 1, weight: 3,
   }).bindPopup(`<b>Site candidat</b><br>${site.label}`).addTo(markerLayer);
 
-  postes.slice(0, 8).forEach((p, i) => {
-    L.circleMarker([p.lat, p.lon], {
-      radius: 7, color: '#ffffff', fillColor: '#e7b53c', fillOpacity: 0.95, weight: 2,
-    })
-      .bindTooltip(`P${i + 1}`, { permanent: true, direction: 'top', offset: [0, -6], className: 'poste-tip' })
-      .bindPopup(`Poste P${i + 1} · ${Math.round(p.dist)} m`)
+  // Les 3 postes électriques les plus proches (icône poste + numéro).
+  postes.slice(0, 3).forEach((p, i) => {
+    L.marker([p.lat, p.lon], { icon: pinIcon(POSTE_SVG, 'map-pin--poste') })
+      .bindTooltip(`P${i + 1}`, { permanent: true, direction: 'top', offset: [0, -16], className: 'poste-tip' })
+      .bindPopup(`Poste ${i + 1} · ${Math.round(p.dist)} m`)
       .addTo(markerLayer!);
   });
 
@@ -102,6 +135,16 @@ export function renderMap(site: Site, postes: Poste[], country: Country = 'fr'):
   };
   applyView();
   setTimeout(applyView, 200);
+}
+
+// Concurrents (bornes de recharge à proximité) — ajoutés à la couche existante.
+export function addCompetitorMarkers(stations: Station[]): void {
+  if (!markerLayer) return;
+  stations.forEach(s => {
+    L.marker([s.lat, s.lon], { icon: pinIcon(BORNE_SVG, 'map-pin--borne') })
+      .bindTooltip(`${s.operator ?? 'Station'} · ${Math.round(s.dist)} m`, { direction: 'top', offset: [0, -16] })
+      .addTo(markerLayer!);
+  });
 }
 
 export interface MapOverlays {
@@ -138,15 +181,23 @@ export function renderOverlays(o: MapOverlays): void {
 function renderLegend(o: MapOverlays): void {
   if (!map) return;
   if (legend) map.removeControl(legend);
-  const rows: string[] = ['<span><i style="background:#1f8a4c"></i>Site</span>'];
-  if (o.zone) rows.push('<span><i style="border:2px solid #1f8a4c;background:transparent"></i>Zone PLU</span>');
-  if (o.ppr.length) rows.push('<span><i style="background:#2f6fb0"></i>PPR inondation</span>');
-  if (o.er.length) rows.push('<span><i style="background:#b3402a"></i>Emplacement réservé</span>');
+  const rows: string[] = [
+    '<span><i style="background:#3547B8"></i>Site</span>',
+    '<span><i style="background:#3547B8"></i>Poste électrique</span>',
+    '<span><i style="background:#C77A0F"></i>Borne (concurrent)</span>',
+  ];
+  if (o.zone) rows.push('<span><i style="border:2px solid #2f8f4f;background:transparent"></i>Zone PLU</span>');
+  if (o.ppr.length) rows.push('<span><i style="background:#256C8A"></i>PPR inondation</span>');
+  if (o.er.length) rows.push('<span><i style="background:#B3251E"></i>Emplacement réservé</span>');
 
   legend = new L.Control({ position: 'bottomright' });
   legend.onAdd = () => {
     const div = L.DomUtil.create('div', 'map-legend');
-    div.innerHTML = rows.join('');
+    div.innerHTML =
+      `<button type="button" class="map-legend-head">Légende<span class="map-legend-chev" aria-hidden="true">▾</span></button>` +
+      `<div class="map-legend-rows">${rows.join('')}</div>`;
+    L.DomEvent.disableClickPropagation(div);
+    div.querySelector('.map-legend-head')?.addEventListener('click', () => div.classList.toggle('is-collapsed'));
     return div;
   };
   legend.addTo(map);

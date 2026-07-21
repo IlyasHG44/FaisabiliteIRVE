@@ -51,8 +51,10 @@ export function renderSurelevation(el: HTMLElement, site: Site): void {
   el.innerHTML = `
     <details class="theme" open>
       <summary class="theme-head">
-        <h2 class="theme-title">Estimation de surélévation (PPRi)</h2>
-        <span class="theme-chev" aria-hidden="true">▸</span>
+        <span class="safi-badge safi-badge--compte safi-badge--glyph-only"><span class="safi-badge__glyph" aria-hidden="true">●</span></span>
+        <span class="theme-title">Estimation de surélévation (PPRi)</span>
+        <span class="theme-meta">PPRi</span>
+        <span class="theme-chev" aria-hidden="true">▾</span>
       </summary>
       <div class="sur-inner">
         <p class="sur-lead">

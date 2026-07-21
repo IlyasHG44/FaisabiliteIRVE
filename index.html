@@ -5,138 +5,133 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SAFI — Système d'Aide à la Faisabilité IRVE</title>
   <meta name="description" content="SAFI — pré-diagnostic de faisabilité d'un site de recharge IRVE à partir d'une adresse. Filtre amont, avant l'étude détaillée." />
-  <meta name="author" content="SAFI" />
-  <meta name="theme-color" content="#14241c" />
+  <meta name="author" content="SAFI — HG Capital" />
+  <meta name="theme-color" content="#3547B8" />
   <meta name="color-scheme" content="light" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23172230'/%3E%3Cpath d='M37 13 24 37h7l-3 14 16-23h-8z' fill='%2327c06a'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233547B8'/%3E%3Cpolyline points='76,22 30,22 30,46 70,54 70,78 24,78' fill='none' stroke='%23fff' stroke-width='13'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="SAFI — Système d'Aide à la Faisabilité IRVE" />
   <meta property="og:description" content="D'une adresse à une synthèse des points de vigilance d'un site IRVE. Avant l'étude détaillée." />
   <meta property="og:locale" content="fr_FR" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
 </head>
 <body>
+  <div class="safi-shell is-home">
 
-  <!-- ====================== ACCUEIL ====================== -->
-  <section id="home" class="home">
-    <div class="wrap">
-      <header class="home-head">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="30" height="30" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M45 18c0-6.5-7-9-14-9-8 0-13 5-13 12 0 6.2 5 9 13 10" stroke="#1d2b3a" stroke-width="7" stroke-linecap="round"/>
-              <path d="M19 46c0 6.5 7 9 14 9 8 0 13-5 13-12 0-6.2-5-9-13-10" stroke="#1d2b3a" stroke-width="7" stroke-linecap="round"/>
-              <path d="M37 13 24 37h7l-3 14 16-23h-8z" fill="#27c06a"/>
-            </svg>
-          </span>
-          <div class="brand-text">
-            <span class="brand-name">SAFI</span>
-            <span class="brand-tag">Système d'Aide à la Faisabilité IRVE</span>
-          </div>
-          <div class="country-sel hidden" id="country-sel" role="group" aria-label="Pays">
-            <button type="button" class="cty is-on" data-cty="fr">🇫🇷 France</button>
-            <button type="button" class="cty" data-cty="it">🇮🇹 Italia</button>
-          </div>
-          <button id="demo-btn" class="ghost-btn" type="button">Mode démo</button>
-        </div>
-        <div id="demo-picker" class="demo-picker hidden"></div>
-
-        <div class="pill"><span class="pill-dot"></span>Filtre amont · bases publiques françaises</div>
-        <h1>Pré-diagnostic de faisabilité d'un site IRVE.</h1>
-        <p class="sub">Saisis une adresse ou des coordonnées GPS. L'outil interroge les bases publiques et synthétise les points de vigilance à intégrer à ton étude. <b>L'outil signale ; il ne décide pas.</b></p>
-      </header>
-
-      <div class="search">
-        <div class="field">
-          <input id="addr" type="text" placeholder="Ex. 22 rue d'Aubervilliers, 75019 Paris — ou 48.8895, 2.3712" autocomplete="off" />
-          <div id="ac" class="ac hidden"></div>
-        </div>
-        <button id="go">Lancer l'analyse</button>
-      </div>
-
-      <div class="home-row">
-        <div class="examples" id="examples"></div>
-        <label class="radius-ctl">Rayon
-          <select id="radius">
-            <option value="1000">1 km</option>
-            <option value="2000" selected>2 km</option>
-            <option value="5000">5 km</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="status" id="status"></div>
-
-      <details class="pf-card">
-        <summary>Mode portefeuille — analyser plusieurs sites</summary>
-        <div class="pf-body">
-          <p class="pf-help">Un site par ligne, au format <code>référence;adresse</code> (référence optionnelle). L'adresse accepte aussi des coordonnées GPS.</p>
-          <textarea id="pf-input" class="pf-input" rows="6" placeholder="Site A;12 rue de la Paix 75002 Paris&#10;Site B;45.6797, -0.3016&#10;3 rue des fleurs 69001 Lyon"></textarea>
-          <input type="file" id="pf-file" accept=".csv,text/csv" hidden />
-          <div class="pf-actions">
-            <button id="pf-run">Analyser le portefeuille</button>
-            <button id="pf-import" class="pf-sec">Importer un CSV</button>
-            <button id="pf-template" class="pf-sec">↓ Modèle CSV</button>
-            <button id="pf-export" class="pf-sec hidden">Exporter les résultats</button>
-          </div>
-          <div class="pf-progress" id="pf-progress"></div>
-          <div id="pf-results"></div>
-        </div>
-      </details>
-
-      <footer class="site-footer">
-        <div class="foot-meta">SAFI · édité par HG Capital · bases open data publiques · à titre indicatif</div>
-      </footer>
-    </div>
-  </section>
-
-  <!-- ====================== RÉSULTAT ====================== -->
-  <section id="results" class="hidden">
-    <nav class="topbar">
-      <div class="topbar-in">
-        <button type="button" id="brand-home" class="brand brand-btn" title="Retour à l'accueil">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M45 18c0-6.5-7-9-14-9-8 0-13 5-13 12 0 6.2 5 9 13 10" stroke="#1d2b3a" stroke-width="7" stroke-linecap="round"/>
-              <path d="M19 46c0 6.5 7 9 14 9 8 0 13-5 13-12 0-6.2-5-9-13-10" stroke="#1d2b3a" stroke-width="7" stroke-linecap="round"/>
-              <path d="M37 13 24 37h7l-3 14 16-23h-8z" fill="#27c06a"/>
-            </svg>
-          </span>
-          <span class="brand-name">SAFI</span>
+    <!-- ====================== SIDEBAR (résultat) ====================== -->
+    <aside class="safi-sidebar">
+      <div class="safi-sidebar__brand">
+        <button type="button" id="brand-home" class="brand-btn" title="Accueil">
+          <svg viewBox="0 0 240 56" height="30" xmlns="http://www.w3.org/2000/svg" aria-label="SAFI">
+            <rect x="4" y="4" width="48" height="48" rx="11" fill="#3547B8"></rect>
+            <polyline points="40.5,14.5 18.4,14.5 18.4,26 37.6,29.9 37.6,41.4 15.5,41.4" fill="none" stroke="#fff" stroke-width="6.2"></polyline>
+            <text x="68" y="41" font-family="'IBM Plex Sans',system-ui,sans-serif" font-size="34" font-weight="700" letter-spacing="1" fill="#161B24">SAFI</text>
+          </svg>
         </button>
-        <div class="topbar-actions">
-          <form id="top-search" class="top-search">
-            <input id="addr-top" type="text" placeholder="Nouvelle adresse ou coordonnées…" autocomplete="off" />
-            <button type="submit" class="solid-btn">Analyser</button>
-          </form>
-          <button type="button" id="pdf-btn-top" class="ghost-btn">Exporter PDF</button>
-        </div>
       </div>
-    </nav>
 
-    <main class="result-main">
-      <section id="synth"></section>
+      <nav class="safi-sidebar__nav">
+        <div class="safi-sidebar__section">Diagnostic</div>
+        <button type="button" class="safi-navitem" id="nav-new"><i data-lucide="search"></i><span>Nouvelle recherche</span></button>
+        <div id="nav-toc"></div>
 
-      <div class="result-grid">
-        <div class="themes-col">
-          <div id="diagnostic"></div>
-          <div id="surelevation" class="hidden"></div>
-        </div>
+        <div class="safi-sidebar__section">Dossiers</div>
+        <button type="button" class="safi-navitem" id="nav-saved" disabled><i data-lucide="folder"></i><span>Mes pré-diagnostics</span><span class="safi-navitem__soon">bientôt</span></button>
+        <button type="button" class="safi-navitem" id="nav-settings" disabled><i data-lucide="settings"></i><span>Paramètres</span><span class="safi-navitem__soon">bientôt</span></button>
+      </nav>
 
-        <aside class="side-col">
-          <div class="map-card">
-            <div class="map-card-head">Vue cartographique</div>
-            <div id="map"></div>
-            <div id="map-meta" class="map-meta"></div>
+      <div class="safi-sidebar__footer">SAFI v1.0 — Édité par HG Capital</div>
+    </aside>
+
+    <!-- ====================== CONTENU ====================== -->
+    <main class="safi-content">
+      <div class="safi-content__inner">
+
+        <!-- ---------- ACCUEIL (centré) ---------- -->
+        <section id="home" class="hero">
+          <div class="hero-logo" aria-hidden="true">
+            <svg viewBox="0 0 240 56" height="34" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="4" width="48" height="48" rx="11" fill="#3547B8"></rect>
+              <polyline points="40.5,14.5 18.4,14.5 18.4,26 37.6,29.9 37.6,41.4 15.5,41.4" fill="none" stroke="#fff" stroke-width="6.2"></polyline>
+              <text x="68" y="41" font-family="'IBM Plex Sans',system-ui,sans-serif" font-size="34" font-weight="700" letter-spacing="1" fill="#161B24">SAFI</text>
+            </svg>
+          </div>
+          <h1>Pré-diagnostic de faisabilité IRVE</h1>
+          <p class="sub">Saisissez une adresse : SAFI analyse le réseau, les risques naturels et l'urbanisme.</p>
+
+          <section class="safi-card hero-card">
+            <div class="safi-card__body">
+              <label class="safi-field field--search">
+                <span class="safi-field__label">Adresse du site</span>
+                <input id="addr" class="safi-input safi-input--mono" type="text" placeholder="12 avenue Foch, 75116 Paris" autocomplete="off" />
+                <div id="ac" class="ac hidden"></div>
+                <span class="safi-field__hint">Adresse postale, parcelle ou coordonnées GPS</span>
+              </label>
+              <label class="safi-field">
+                <span class="safi-field__label">Type de site</span>
+                <select id="site-type" class="safi-input safi-select">
+                  <option value="parking-public">Parking ouvert au public</option>
+                  <option value="parking-prive">Parking privé</option>
+                  <option value="voirie">Voirie / domaine public</option>
+                  <option value="foncier">Terrain / foncier</option>
+                  <option value="station">Station-service</option>
+                  <option value="autre">Autre</option>
+                </select>
+              </label>
+              <div class="hero-actions">
+                <button id="go" class="safi-btn safi-btn--primary safi-btn--md"><i data-lucide="zap"></i><span>Lancer le pré-diagnostic</span></button>
+              </div>
+              <div class="status" id="status"></div>
+            </div>
+          </section>
+
+          <p class="hero-foot">Bases open data publiques. Pré-diagnostic indicatif — ne remplace pas l'étude de raccordement.</p>
+        </section>
+
+        <!-- ---------- RÉSULTAT ---------- -->
+        <section id="results" class="hidden">
+          <div class="result-bar">
+            <form id="top-search" class="top-search safi-field">
+              <i data-lucide="search"></i>
+              <input id="addr-top" class="safi-input--mono" type="text" placeholder="Nouvelle adresse ou coordonnées…" autocomplete="off" />
+              <button type="submit" class="safi-btn safi-btn--primary safi-btn--sm">Analyser</button>
+            </form>
+            <button type="button" id="pdf-btn-top" class="safi-btn safi-btn--secondary safi-btn--sm"><i data-lucide="file-text"></i><span>Exporter PDF</span></button>
           </div>
 
-          <div id="postes-block" class="postes-block"></div>
-        </aside>
+          <section id="synth"></section>
+
+          <div class="result-grid">
+            <div class="themes-col">
+              <div id="diagnostic"></div>
+              <div id="surelevation" class="hidden"></div>
+            </div>
+
+            <aside class="side-col">
+              <section class="safi-card">
+                <header class="safi-card__head"><h3 class="safi-card__title">Vue cartographique</h3></header>
+                <div class="safi-card__body--flush">
+                  <div id="map"></div>
+                  <div id="map-meta" class="map-meta"></div>
+                </div>
+              </section>
+              <section id="postes-block" class="safi-card postes-block"></section>
+              <section id="competitors-block" class="safi-card postes-block"></section>
+            </aside>
+          </div>
+
+          <div class="disclaimer"><b>Avertissement.</b> Données issues de bases open data publiques françaises, à titre indicatif, sans garantie de fiabilité ni d'exhaustivité. Ce pré-diagnostic <b>ne remplace pas</b> une étude de faisabilité, une étude de raccordement ni une visite de site. Il sert à dégrossir et prioriser, pas à décider.</div>
+          <footer class="result-foot">Édité par HG Capital · bases open data publiques</footer>
+        </section>
+
       </div>
-
-      <footer class="result-foot">Édité par HG Capital</footer>
     </main>
-  </section>
+  </div>
 
+  <script src="https://unpkg.com/lucide@0.462.0"></script>
+  <script>window.addEventListener('load', function(){ if (window.lucide) window.lucide.createIcons(); });</script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
