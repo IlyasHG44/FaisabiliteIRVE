@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Country, Poste, Site } from '../types';
-import type { Station } from '../api/irve';
+import type { Station } from '../api/client';
 import { ITALY_ENABLED } from '../config';
 
 // Icônes du design system SAFI (stroke currentColor → coloré via CSS .map-pin).
@@ -58,7 +58,7 @@ const GEORISQUES_WMS = 'https://mapsref.brgm.fr/wxs/georisques/risques';
 
 function cadastreLayer(): L.TileLayer {
   return L.tileLayer(CADASTRE_URL, {
-    maxZoom: 19, opacity: 0.7, attribution: '© IGN — Parcellaire Express', crossOrigin: true,
+    maxNativeZoom: 19, maxZoom: 22, opacity: 0.7, attribution: '© IGN — Parcellaire Express', crossOrigin: true,
   });
 }
 
@@ -80,11 +80,13 @@ function catastoItLayer(): L.TileLayer.WMS {
 }
 
 function initMap(country: Country): L.Map {
-  const m = L.map('map', { scrollWheelZoom: false });
+  // maxZoom 22 avec sur-zoom des tuiles (natif 19) : indispensable pour composer
+  // une implantation à l'échelle d'une place de parking.
+  const m = L.map('map', { scrollWheelZoom: false, maxZoom: 22 });
   addExpandControl(m);
 
   const plan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap', crossOrigin: true,
+    maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', crossOrigin: true,
   });
 
   // L'ortho IGN ne couvre que la France : en Italie on part sur le plan OSM.
@@ -95,7 +97,7 @@ function initMap(country: Country): L.Map {
   }
 
   const satellite = L.tileLayer(ORTHO_URL, {
-    maxZoom: 19, attribution: '© IGN / Géoplateforme', crossOrigin: true,
+    maxNativeZoom: 19, maxZoom: 22, attribution: '© IGN / Géoplateforme', crossOrigin: true,
   });
   satellite.addTo(m); // satellite par défaut (effet "vue du ciel")
   L.control.layers(
@@ -104,6 +106,19 @@ function initMap(country: Country): L.Map {
     { collapsed: true },
   ).addTo(m);
   return m;
+}
+
+// Accès à l'instance Leaflet pour les modules qui dessinent dessus (esquisse d'implantation).
+export function getMap(): L.Map | null { return map; }
+
+// Fonds de carte pour le compositeur : mêmes sources que la carte principale,
+// instances neuves (Leaflet ne partage pas les couches entre cartes).
+export function composerLayers(): { satellite: L.TileLayer; plan: L.TileLayer; cadastre: L.TileLayer } {
+  return {
+    satellite: L.tileLayer(ORTHO_URL, { maxNativeZoom: 19, maxZoom: 22, attribution: '© IGN / Géoplateforme', crossOrigin: true }),
+    plan: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', crossOrigin: true }),
+    cadastre: cadastreLayer(),
+  };
 }
 
 export function renderMap(site: Site, postes: Poste[], country: Country = 'fr'): void {

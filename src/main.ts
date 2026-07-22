@@ -1,19 +1,15 @@
 import './style.css';
-import { geocode, reverseGeocode, parseCoords } from './api/ban';
-import { fetchPostes, isEnedisServed } from './api/enedis';
-import { fetchRisks } from './api/georisques';
-import { fetchUrbanisme, fetchNature, fetchPrescriptions } from './api/apicarto';
-import { fetchNearbyStations, fetchNearbyStationList, type Station } from './api/irve';
-import { raccordementCriterion, reseauxCriterion, riskCriteria, urbanismeCriteria, natureCriterion, prescriptionCriterion, bornesCriterion, escalateFeasibility } from './diagnostic/rules';
+import { fetchDiagnostic, type DiagnosticPayload, type Station } from './api/client';
 import { initAutocomplete } from './ui/autocomplete';
 import { renderMap, renderOverlays, addCompetitorMarkers } from './ui/map';
 import { renderDiagnostic, renderDiagnosticScan, markScan, renderDiagnosticError, getThemeToc } from './ui/diagnostic';
 import { renderSurelevation, renderSiteAltitude } from './ui/surelevation';
-import { FEATURES } from './config';
+import { initLayoutPanel, setLayoutContext } from './ui/layout';
+import { initPlanModal } from './ui/plan';
+import { initComposer } from './ui/composer';
 import type { Criterion, Poste, Site } from './types';
 
 const $ = (id: string) => document.getElementById(id)!;
-const RADIUS_M = 2000; // rayon de recherche réseau par défaut
 
 let picked: Site | null = null;
 
@@ -99,7 +95,6 @@ function renderSidebarToc(criteria: Criterion[]): void {
   lucideRefresh();
 }
 
-// Clic sur un élément de la table des matières → défilement (et ouverture du groupe).
 $('nav-toc').addEventListener('click', e => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-scroll]');
   if (!btn) return;
@@ -111,104 +106,64 @@ $('nav-toc').addEventListener('click', e => {
   btn.classList.add('safi-navitem--active');
 });
 
+// Module surélévation : affiché uniquement si le site est en PPR inondation.
+function mountSurelevation(site: Site, criteria: Criterion[], altitude: number | null): void {
+  const el = $('surelevation');
+  const inPpri = criteria.some(c => c.id === 'inondation' && c.level !== 'ok');
+  if (!inPpri) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  renderSurelevation(el, site, altitude);
+}
+
+const SCAN_IDS = ['reseau', 'risques', 'urbanisme', 'nature', 'prescriptions', 'concurrents'];
+
 async function run() {
   const goBtn = $('go') as HTMLButtonElement;
   const statusEl = $('status');
   goBtn.disabled = true;
   statusEl.className = 'status';
 
-  try {
-    let site = picked;
-    if (!site) {
-      const q = ($('addr') as HTMLInputElement).value.trim();
-      if (!q) { statusEl.textContent = 'Saisissez une adresse ou des coordonnées.'; return; }
-      const coords = parseCoords(q);
-      statusEl.textContent = coords ? 'Localisation des coordonnées…' : 'Géocodage de l\'adresse…';
-      site = coords ? await reverseGeocode(coords.lat, coords.lon) : await geocode(q);
-    }
-    statusEl.textContent = '';
-    showResults();
+  const q = (picked?.label ?? ($('addr') as HTMLInputElement).value).trim();
+  if (!q) { statusEl.textContent = 'Saisissez une adresse ou des coordonnées.'; goBtn.disabled = false; return; }
 
-    // Réseau non bloquant : s'il est lent/down, le reste du diagnostic tourne quand même.
-    let postes: Poste[] = [];
-    let postesOk = true;
-    try {
-      postes = await fetchPostes(site.lat, site.lon, RADIUS_M);
-    } catch {
-      postesOk = false;
-    }
-
-    renderMap(site, postes);
-    renderPostes($('postes-block'), postes);
-    void runDiagnostic(site, postes, postesOk);
-  } catch (e: unknown) {
-    statusEl.className = 'status err';
-    statusEl.textContent = 'Erreur : ' + (e instanceof Error ? e.message : String(e));
-    showHome();
-  } finally {
-    goBtn.disabled = false;
-  }
-}
-
-// Module surélévation : affiché uniquement si le site est en PPR inondation.
-function mountSurelevation(site: Site, criteria: Criterion[]): void {
-  const el = $('surelevation');
-  const inPpri = criteria.some(c => c.id === 'inondation' && c.level !== 'ok');
-  if (!inPpri) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-  el.classList.remove('hidden');
-  renderSurelevation(el, site);
-}
-
-// Diagnostic faisabilité — isolé : un échec (CORS, API) n'efface pas la carte déjà rendue.
-async function runDiagnostic(site: Site, postes: Poste[], postesOk: boolean) {
   const synthEl = $('synth');
   const themesEl = $('diagnostic');
-  renderDiagnosticScan(synthEl, site.label);
+  statusEl.textContent = '';
+  showResults();
+  renderDiagnosticScan(synthEl, q);
   themesEl.innerHTML = '';
   $('nav-toc').innerHTML = '';
-  if (!site.citycode) { renderDiagnosticError(themesEl, 'code INSEE manquant pour cette adresse'); return; }
 
-  const cc = site.citycode;
-  const track = <T, F>(id: string, p: Promise<T>, fallback: F): Promise<T | F> =>
-    p.then((v): T | F => { markScan(synthEl, id, true); return v; })
-     .catch((): T | F => { markScan(synthEl, id, false); return fallback; });
+  let payload: DiagnosticPayload;
+  try {
+    payload = await fetchDiagnostic(q);
+  } catch (e: unknown) {
+    renderDiagnosticError(themesEl, e instanceof Error ? e.message : 'service indisponible');
+    goBtn.disabled = false;
+    return;
+  }
 
-  const [risks, urb, nature, prescriptions, competitors, bornes, enedisServed] = await Promise.all([
-    track('risques', fetchRisks(site.lat, site.lon, cc), null),
-    track('urbanisme', fetchUrbanisme(site.lat, site.lon), null),
-    track('nature', fetchNature(site.lat, site.lon), null),
-    track('prescriptions', fetchPrescriptions(site.lat, site.lon), null),
-    track('concurrents', fetchNearbyStationList(site.lat, site.lon), [] as Station[]),
-    FEATURES.bornes ? track('bornes', fetchNearbyStations(site.lat, site.lon), null) : Promise.resolve(null),
-    track('reseau', isEnedisServed(site.lat, site.lon, cc), true),
-  ]);
+  // Scan : tout ce qui n'est pas signalé en échec est OK
+  for (const id of SCAN_IDS) markScan(synthEl, id, !payload.sourcesKo.includes(id));
 
-  renderCompetitors($('competitors-block'), competitors);
+  const { site, criteria, postes, competitors, overlays, altitude } = payload;
+  renderMap(site, postes);
   addCompetitorMarkers(competitors);
-
-  const built: Criterion[] = [
-    raccordementCriterion(postes, postesOk, enedisServed),
-    reseauxCriterion(),
-  ];
-  if (risks) built.push(...riskCriteria(risks));
-  if (urb) built.push(...urbanismeCriteria(urb, risks));
-  if (nature) built.push(natureCriterion(nature));
-  if (prescriptions) built.push(prescriptionCriterion(prescriptions));
-  if (bornes) built.push(bornesCriterion(bornes));
-  const criteria = escalateFeasibility(built);
-
+  renderPostes($('postes-block'), postes);
+  renderCompetitors($('competitors-block'), competitors);
+  setLayoutContext(postes, site.label);
   renderDiagnostic(synthEl, themesEl, criteria, site.label);
   renderSidebarToc(criteria);
-  renderSiteAltitude($('map-meta'), site);
-  mountSurelevation(site, criteria);
-  renderOverlays({
-    er: prescriptions?.erFeatures ?? [],
-    zone: urb?.zoneFeature ?? null,
-    ppr: urb?.pprFeatures ?? [],
-  });
+  renderSiteAltitude($('map-meta'), altitude);
+  mountSurelevation(site, criteria, altitude);
+  renderOverlays(overlays);
+  goBtn.disabled = false;
 }
 
-$('go').addEventListener('click', run);
+initLayoutPanel();
+initPlanModal();
+initComposer();
+$('go').addEventListener('click', () => { void run(); });
 $('brand-home').addEventListener('click', showHome);
 $('nav-new').addEventListener('click', showHome);
 document.getElementById('pdf-btn-top')?.addEventListener('click', exportPdf);
@@ -219,8 +174,8 @@ $('top-search').addEventListener('submit', e => {
   if (!v) return;
   picked = null;
   ($('addr') as HTMLInputElement).value = v;
-  run();
+  void run();
 });
 ($('addr') as HTMLInputElement).addEventListener('keydown', e => {
-  if (e.key === 'Enter') run();
+  if (e.key === 'Enter') void run();
 });

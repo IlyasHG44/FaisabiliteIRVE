@@ -1,7 +1,7 @@
-// Fetch avec timeout : évite qu'une API lente/indisponible ne fige l'outil.
-const DEFAULT_TIMEOUT_MS = 10000;
+// Fetch avec timeout — borne chaque source pour tenir dans la fenêtre de la fonction.
+const DEFAULT_TIMEOUT_MS = 8000;
 
-export async function timedFetch(url: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+export async function timedFetch(url, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

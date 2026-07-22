@@ -1,4 +1,4 @@
-import { autocomplete, type BanFeature } from '../api/ban';
+import { fetchSuggestions, type Suggestion } from '../api/client';
 import type { Site } from '../types';
 
 export function initAutocomplete(
@@ -6,7 +6,7 @@ export function initAutocomplete(
   dropdown: HTMLElement,
   onPick: (site: Site) => void,
 ): void {
-  let items: BanFeature[] = [];
+  let items: Suggestion[] = [];
   let idx = -1;
   let timer: ReturnType<typeof setTimeout>;
 
@@ -44,7 +44,7 @@ export function initAutocomplete(
     clearTimeout(timer);
     if (q.length < 3) { hide(); return; }
     timer = setTimeout(async () => {
-      items = await autocomplete(q);
+      items = await fetchSuggestions(q);
       idx = -1;
       draw();
     }, 220);

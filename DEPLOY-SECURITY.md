@@ -1,39 +1,47 @@
 # Sécurité de déploiement — SAFI
 
-## 1. Durcissement statique (en place)
-
-| Mesure | Où | Effet |
-|---|---|---|
-| Pas de sourcemap | `vite.config.ts` (`build.sourcemap: false`) | Le code TypeScript d'origine n'est jamais publié |
-| Minification / mangling | `vite.config.ts` (`minify: true`) | Noms de fonctions/variables brouillés |
-| En-têtes de sécurité (Netlify) | `public/_headers` | Anti-clickjacking, no-sniff, HSTS, Referrer-Policy |
-| En-têtes de sécurité (Azure SWA) | `public/staticwebapp.config.json` | Idem, selon l'hébergeur retenu |
-| Aucun secret dans le code | — | Toutes les API sont publiques, pas de clé exposée |
-
-> ⚠️ **Limite honnête** : l'app étant 100 % navigateur, le « how » reste lisible
-> (endpoints visibles dans l'onglet Réseau + chaînes dans le bundle). Le durcissement
-> relève le niveau d'effort d'un curieux, **il ne protège pas le secret métier**.
-
-## 2. Protection réelle du « how » → backend (à faire)
-
-Déplacer l'orchestration des sources + le moteur de règles côté serveur :
+## 1. Architecture (protection du savoir-faire)
 
 ```
-Navigateur → /api/diagnostic?adresse=…  →  [backend: sources + règles]  →  critères qualifiés
+Navigateur ── GET /api/diagnostic?q=…  ──►  Netlify Function (serveur)
+                                             ├─ géocodage + orchestration des sources
+                                             ├─ moteur de règles (seuils, overrides)
+                                             └─ renvoie UNIQUEMENT les résultats qualifiés
 ```
 
-Le navigateur ne reçoit que les **résultats** (libellé / niveau / détail). Restent cachés :
-endpoints, combinaison des sources, seuils, overrides, `escalateFeasibility`.
+- **Côté client** : UI, carte (tuiles), compositeur d'implantation. Aucun endpoint
+  métier, aucun seuil, aucune règle. Vérifié par grep du bundle `dist/` et par la
+  trace réseau (un seul appel `/api/diagnostic`).
+- **Côté serveur** (`netlify/functions/`) : `diagnostic.mjs` (orchestration + règles),
+  `suggest.mjs` (autocomplétion), `lib/` (connecteurs + `rules.mjs`).
+  **Ces fichiers ne sont jamais servis au client.**
+- Restent visibles côté client (assumé, non sensible) : tuiles de fond de carte
+  (IGN/OSM), couches d'affichage WMS (cadastre, zonage inondation), lien public
+  vers le rapport Géorisques du site (lien utilisateur).
 
-**Implémentation cible (host-agnostique)** : une fonction serverless qui reprend
-`src/api/*` + `src/diagnostic/rules.ts`. Le front n'appelle plus que cette fonction.
-- Netlify → Netlify Functions (`netlify/functions/diagnostic.ts`)
-- Azure → Azure Functions
+## 2. Garde-fous backend
 
-**À prévoir côté backend** : rate-limiting (anti-aspiration), cache court par adresse,
-éventuellement une clé/quota si l'accès doit être contrôlé. La carte (tuiles IGN/OSM)
-reste côté client — ce n'est pas du secret.
+| Mesure | Détail |
+|---|---|
+| Rate-limit | 20 req/min/IP (best effort, mémoire d'instance) → 429 |
+| Cache | 5 min par requête (lisse la charge amont, accélère les répétitions) |
+| Timeout par source | 8 s (`lib/http.mjs`) — sources parallèles, un échec n'efface pas le reste (`sourcesKo`) |
+| Validation d'entrée | `q` requis, tronqué à 200 caractères |
 
-## 3. À ne jamais publier
-- Le code source (repo privé) — seul `dist/` est déployé.
-- `docs/regles-verdict.md` (règles métier) — hors `src/`, non bundlé. Vérifié : absent de `dist/`.
+## 3. Durcissement statique
+
+| Mesure | Où |
+|---|---|
+| Pas de sourcemap, minification | `vite.config.ts` |
+| En-têtes sécurité (Netlify) | `public/_headers` |
+| En-têtes sécurité (Azure SWA, si migration) | `public/staticwebapp.config.json` |
+| Aucun secret | Toutes les sources amont sont des open data sans clé |
+
+## 4. Vérification locale
+
+`node scripts/dev-server.mjs` → sert `dist/` + monte les fonctions sur
+`http://localhost:5510/api/*` (même routage que `netlify.toml`).
+
+## 5. À ne jamais publier
+- Le code source (repo privé) — Netlify ne sert que `dist/` + exécute les fonctions.
+- `docs/regles-verdict.md` et `netlify/functions/lib/rules.mjs` : le cœur métier.

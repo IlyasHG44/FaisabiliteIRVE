@@ -119,6 +119,28 @@
               </section>
               <section id="postes-block" class="safi-card postes-block"></section>
               <section id="competitors-block" class="safi-card postes-block"></section>
+
+              <section class="safi-card">
+                <header class="safi-card__head"><h3 class="safi-card__title">Esquisse d'implantation</h3></header>
+                <div class="safi-card__body layout-body">
+                  <label class="safi-field">
+                    <span class="safi-field__label">Places équipées</span>
+                    <select id="layout-n" class="safi-input safi-select">
+                      <option value="2">2 places</option>
+                      <option value="4" selected>4 places</option>
+                      <option value="6">6 places</option>
+                      <option value="8">8 places</option>
+                      <option value="10">10 places</option>
+                    </select>
+                  </label>
+                  <label class="layout-check">
+                    <input type="checkbox" id="layout-ark" />
+                    <span>EnergyArk (dalle 5×5 m)</span>
+                  </label>
+                  <button id="layout-compose" class="safi-btn safi-btn--primary safi-btn--sm"><i data-lucide="move"></i><span>Composer sur la carte</span></button>
+                  <p class="sur-note">Zoomez et cadrez la carte d'abord (bouton agrandir conseillé) : la capture reprend la vue actuelle, à l'échelle. Esquisse indicative — ne vaut pas plan d'exécution.</p>
+                </div>
+              </section>
             </aside>
           </div>
 
@@ -128,6 +150,57 @@
 
       </div>
     </main>
+  </div>
+
+  <!-- Pop-up vue plan (esquisse d'implantation) -->
+  <div id="plan-modal" class="plan-modal hidden" role="dialog" aria-modal="true" aria-label="Vue plan de l'esquisse">
+    <div class="plan-modal__box">
+      <header class="plan-modal__head">
+        <h3>Vue plan — esquisse d'implantation</h3>
+        <div class="plan-modal__actions">
+          <button id="plan-download" class="safi-btn safi-btn--primary safi-btn--sm">Télécharger (PNG)</button>
+          <button type="button" class="plan-modal__close safi-btn safi-btn--ghost safi-btn--sm" aria-label="Fermer">✕</button>
+        </div>
+      </header>
+      <div class="plan-modal__svg"></div>
+    </div>
+  </div>
+
+  <!-- Pop-up compositeur (capture carte + gabarit déplaçable) -->
+  <div id="composer-modal" class="plan-modal hidden" role="dialog" aria-modal="true" aria-label="Composer l'implantation">
+    <div class="plan-modal__box plan-modal__box--wide">
+      <header class="plan-modal__head">
+        <h3>Composer l'implantation</h3>
+        <div class="plan-modal__actions">
+          <label class="composer-rot">Rotation <input id="composer-rot" type="range" min="-180" max="180" value="0" /></label>
+          <button id="composer-plan" class="safi-btn safi-btn--secondary safi-btn--sm">Plan coté</button>
+          <button id="composer-png" class="safi-btn safi-btn--primary safi-btn--sm">Générer PNG</button>
+          <button type="button" class="composer-close safi-btn safi-btn--ghost safi-btn--sm" aria-label="Fermer">✕</button>
+        </div>
+      </header>
+      <div class="composer-toolbar">
+        <span class="composer-toolbar__label">Ajouter</span>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="place">+ Place</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="pmr">+ PMR</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="strip">+ Bande</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="borne">+ Borne</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="ark">+ EnergyArk</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="tj">+ Tarif Jaune</button>
+        <button type="button" class="safi-btn safi-btn--secondary safi-btn--sm" data-add="ligne">+ Tracé Enedis</button>
+        <span class="composer-toolbar__sep"></span>
+        <button type="button" id="composer-preset" class="safi-btn safi-btn--secondary safi-btn--sm">Rangée type</button>
+        <button type="button" id="composer-selall" class="safi-btn safi-btn--secondary safi-btn--sm">Tout sélectionner</button>
+        <button type="button" id="composer-dup" class="safi-btn safi-btn--secondary safi-btn--sm" disabled>Dupliquer</button>
+        <button type="button" id="composer-del" class="safi-btn safi-btn--secondary safi-btn--sm" disabled>Supprimer</button>
+        <span class="composer-toolbar__sep"></span>
+        <span class="composer-rot hidden" id="composer-size-wrap">
+          <span id="composer-w-label">L</span> <input id="composer-w" type="number" min="0.3" max="300" step="0.1" class="safi-input composer-len-input" /> m
+          <span id="composer-h-wrap">× <input id="composer-h" type="number" min="0.3" max="50" step="0.1" class="safi-input composer-len-input" /> m</span>
+        </span>
+      </div>
+      <p class="composer-hint">Carte : molette = zoom, glisser = déplacer (comme la carte principale) · clic sur un objet = sélectionner (Maj = multi) · glisser un objet = déplacer (aimantation) · la rotation s'applique à la sélection (bloc entier si multi). <span id="composer-scale"></span></p>
+      <div class="composer-stage"></div>
+    </div>
   </div>
 
   <script src="https://unpkg.com/lucide@0.462.0"></script>

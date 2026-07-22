@@ -1,4 +1,3 @@
-import { fetchElevation } from '../api/altimetrie';
 import type { Site } from '../types';
 
 // Module surélévation (PPRi) — logique validée avec Basile / DMZ :
@@ -37,16 +36,12 @@ function renderResult(el: HTMLElement, alt: number | null, cote: number | null):
   el.innerHTML = `Surélévation minimale estimée : <b class="sur-val">≈ ${delta.toFixed(2)} m</b> <span class="sur-muted">(${cote.toFixed(2)} − ${alt.toFixed(2)} m NGF)</span>`;
 }
 
-// Altitude du site (toujours affichée, dans la carte) — info utile hors PPRi.
-export function renderSiteAltitude(el: HTMLElement, site: Site): void {
-  el.innerHTML = '<span class="map-meta-k">Altitude du site</span><span class="map-meta-v" data-alt>calcul…</span>';
-  const v = el.querySelector<HTMLElement>('[data-alt]')!;
-  fetchElevation(site.lat, site.lon)
-    .then(a => { v.textContent = a === null ? 'indisponible' : `${a.toFixed(1)} m NGF`; })
-    .catch(() => { v.textContent = 'indisponible'; });
+// Altitude du site (toujours affichée, dans la carte) — valeur fournie par le backend.
+export function renderSiteAltitude(el: HTMLElement, altitude: number | null): void {
+  el.innerHTML = `<span class="map-meta-k">Altitude du site</span><span class="map-meta-v">${altitude === null ? 'indisponible' : `${altitude.toFixed(1)} m NGF`}</span>`;
 }
 
-export function renderSurelevation(el: HTMLElement, site: Site): void {
+export function renderSurelevation(el: HTMLElement, site: Site, altitude: number | null): void {
   const link = georisquesLink(site);
   el.innerHTML = `
     <details class="theme" open>
@@ -84,22 +79,11 @@ export function renderSurelevation(el: HTMLElement, site: Site): void {
   const coteEl = el.querySelector<HTMLInputElement>('[data-sur="cote"]')!;
   const outEl = el.querySelector<HTMLElement>('[data-sur="out"]')!;
 
-  let alt: number | null = null;
+  altEl.textContent = altitude === null ? 'indisponible' : `${altitude.toFixed(2)} m NGF`;
   const refresh = () => {
     const raw = coteEl.value.trim();
-    renderResult(outEl, alt, raw === '' ? null : parseFloat(raw.replace(',', '.')));
+    renderResult(outEl, altitude, raw === '' ? null : parseFloat(raw.replace(',', '.')));
   };
-
   coteEl.addEventListener('input', refresh);
-
-  fetchElevation(site.lat, site.lon)
-    .then(a => {
-      alt = a;
-      altEl.textContent = a === null ? 'indisponible' : `${a.toFixed(2)} m NGF`;
-      refresh();
-    })
-    .catch(() => {
-      altEl.textContent = 'indisponible';
-      renderResult(outEl, null, null);
-    });
+  refresh();
 }

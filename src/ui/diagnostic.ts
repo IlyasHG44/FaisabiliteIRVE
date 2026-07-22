@@ -1,5 +1,4 @@
 import type { Consequence, Country, Criterion, RiskLevel } from '../types';
-import { FEATURES } from '../config';
 
 const CONSEQUENCE_LABEL: Record<Consequence, string> = {
   financial: '€ coût',
@@ -144,7 +143,6 @@ const SCAN_SOURCES: [string, string][] = [
   ['nature', 'Zones naturelles protégées'],
   ['prescriptions', 'Emplacements réservés'],
   ['concurrents', 'Concurrents à proximité'],
-  ...(FEATURES.bornes ? [['bornes', 'Bornes de recharge à proximité'] as [string, string]] : []),
 ];
 
 // L'Italie n'expose ni le réseau ni l'urbanisme en open data : le scan est plus court.

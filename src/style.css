@@ -241,6 +241,50 @@ a { color: var(--link); text-decoration: none; } a:hover { color: var(--link-hov
 .map-pin svg { width: 16px; height: 16px; }
 .map-pin--poste { background: var(--brand); }
 .map-pin--borne { background: #C77A0F; }
+.map-pin--layout { width: 24px; height: 24px; background: var(--gray-900); }
+.map-pin--layout svg { width: 13px; height: 13px; }
+
+/* ── Esquisse d'implantation ─────────────────────────────────────────────── */
+.layout-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.layout-actions { display: flex; gap: var(--space-2); }
+.layout-status { font-size: var(--text-xs); color: var(--brand-active); min-height: 16px; font-weight: var(--weight-medium); }
+.layout-metric { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
+.layout-metric:last-child { border-bottom: none; }
+.layout-metric__k { font-size: var(--text-xs); color: var(--text-muted); }
+.layout-metric__v { font-family: var(--font-data); font-feature-settings: var(--numeric); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-strong); }
+
+.layout-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-body); cursor: pointer; }
+.layout-check input { width: 16px; height: 16px; accent-color: var(--brand); }
+
+/* Pop-up compositeur — plein écran */
+.plan-modal__box--wide { max-width: none; width: calc(100vw - 28px); height: calc(100vh - 28px); }
+.composer-hint { padding: var(--space-2) var(--space-6); font-size: var(--text-xs); color: var(--text-muted); border-bottom: 1px solid var(--hairline); }
+.composer-rot { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
+.composer-rot input { width: 130px; accent-color: var(--brand); }
+.composer-stage { flex: 1; min-height: 0; position: relative; background: var(--gray-800); overflow: hidden; }
+.composer-wait { font-size: var(--text-sm); color: #fff; padding: var(--space-8); text-align: center; }
+.composer-viewport { position: absolute; inset: 0; overflow: hidden; }
+#cmap { position: absolute; inset: 0; }
+.composer-objlayer { position: absolute; inset: 0; pointer-events: none; z-index: 640; }
+.composer-len-input { width: 70px; height: 28px; font-family: var(--font-data); font-size: var(--text-sm); }
+#composer-size-wrap { display: inline-flex; align-items: center; gap: 6px; }
+#composer-h-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.composer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--hairline); }
+.composer-toolbar__label { font-size: var(--text-xs); font-weight: var(--weight-medium); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
+.composer-toolbar__sep { width: 1px; height: 20px; background: var(--border-default); margin: 0 var(--space-2); }
+.composer-obj { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; transform-origin: center center; pointer-events: auto; }
+.composer-obj:active { cursor: grabbing; }
+.composer-obj.is-sel { outline: 2px dashed var(--brand); outline-offset: 2px; z-index: 10; }
+.composer-obj svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* Pop-up vue plan */
+.plan-modal { position: fixed; inset: 0; z-index: 4000; background: rgba(22,27,36,.55); display: grid; place-items: center; padding: var(--space-5); }
+.plan-modal__box { background: var(--surface-card); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); max-width: 900px; width: 100%; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.plan-modal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--hairline); }
+.plan-modal__head h3 { font-size: var(--text-md); font-weight: var(--weight-semibold); margin: 0; }
+.plan-modal__actions { display: flex; align-items: center; gap: var(--space-2); }
+.plan-modal__svg { padding: var(--space-5); overflow: auto; background: var(--surface-inset); }
+.plan-modal__svg svg { display: block; width: 100%; height: auto; background: #fff; border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
 
 /* En-têtes de blocs avec icône */
 .blk-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: var(--brand-tint); color: var(--brand); margin-right: var(--space-2); vertical-align: middle; }
@@ -337,7 +381,7 @@ a { color: var(--link); text-decoration: none; } a:hover { color: var(--link-hov
   @page { margin: 13mm; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff; }
-  .safi-sidebar, .result-bar, .result-foot { display: none !important; }
+  .safi-sidebar, .result-bar, .result-foot, .plan-modal, #composer-modal { display: none !important; }
   .safi-content { padding: 0; }
   .safi-content__inner { max-width: none; gap: var(--space-5); }
   .result-grid { display: block; }
