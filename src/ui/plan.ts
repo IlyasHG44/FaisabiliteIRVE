@@ -2,6 +2,11 @@
 // construit sur le gabarit APS partagé (template.ts). Livrable transmissible (PNG).
 
 import { buildTemplate, PLACE_D } from './template';
+import { carGlyph, pmrGlyph, boltGlyph } from './icons';
+
+const APS_GREEN = '#2F9E57';
+const PLACE_FILL = '#3FAE68';   // vert plein (fond blanc du plan)
+const BORNE_BLUE = '#3547B8';
 
 export interface PlanData {
   nPlaces: number;
@@ -30,31 +35,37 @@ function buildSvg(d: PlanData): string {
   const s: string[] = [];
   s.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="'IBM Plex Sans',system-ui,sans-serif">`);
   s.push(`<defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#39404D"/></marker>` +
-    `<pattern id="ph" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="7" stroke="#9AA2B1" stroke-width="1.6"/></pattern></defs>`);
+    `<pattern id="ph" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="7" stroke="${APS_GREEN}" stroke-width="1.8"/></pattern></defs>`);
   s.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
   s.push(`<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="#161B24" stroke-width="1.5"/>`);
 
   // ── Segments ──
   for (const seg of t.segs) {
     const x = pad + seg.x * ppm, w = seg.w * ppm;
-    const fill = seg.kind === 'pmr' ? '#FBF0E2' : seg.kind === 'place' ? '#EEF0FB' : seg.kind === 'ark' ? '#F2F5F9' : '#ffffff';
-    s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="${fill}" stroke="#161B24" stroke-width="1.4"/>`);
-    if (seg.kind === 'aisle') s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="url(#ph)"/>`);
-    if (seg.label) {
-      const col = seg.kind === 'pmr' ? '#C77A0F' : seg.kind === 'ark' ? '#161B24' : '#3547B8';
-      const txt = seg.kind === 'ark'
-        ? `<text x="${x + w / 2}" y="${frontY + depthPx / 2 + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${col}">EnergyArk</text>` +
-          `<text x="${x + w / 2}" y="${frontY + depthPx / 2 + 20}" text-anchor="middle" font-size="9" fill="#6B7689">dalle 5,00 × 5,00 m</text>`
-        : `<text x="${x + w / 2}" y="${frontY + depthPx / 2 + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">${seg.label}</text>`;
-      s.push(txt);
+    const cx = x + w / 2, cy = frontY + depthPx / 2;
+    if (seg.kind === 'place' || seg.kind === 'pmr') {
+      s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="${PLACE_FILL}" stroke="#ffffff" stroke-width="2"/>`);
+      const gs = Math.min(w, depthPx) * 0.62;
+      s.push(seg.kind === 'pmr' ? pmrGlyph(cx, cy, gs, '#ffffff') : carGlyph(cx, cy, gs, '#ffffff'));
+      if (seg.label && seg.kind === 'place') {
+        s.push(`<text x="${x + 5}" y="${frontY + 15}" font-size="10.5" font-weight="700" fill="#ffffff">${seg.label}</text>`);
+      }
+    } else if (seg.kind === 'aisle') {
+      s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="#ffffff" stroke="#161B24" stroke-width="1.2"/>`);
+      s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="url(#ph)"/>`);
+    } else { // ark (bloc technique / EnergyArk)
+      s.push(`<rect x="${x}" y="${frontY}" width="${w}" height="${depthPx}" fill="#F2F5F9" stroke="#161B24" stroke-width="1.4"/>`);
+      s.push(`<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#161B24">EnergyArk</text>`);
+      s.push(`<text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="9" fill="#6B7689">dalle 5,00 × 5,00 m</text>`);
     }
   }
 
   // ── Bornes ──
   t.bornes.forEach((bx, i) => {
     const x = pad + bx * ppm;
-    s.push(`<rect x="${x - 7}" y="${frontY - 20}" width="14" height="14" rx="3" fill="#3547B8"/>`);
-    s.push(`<text x="${x}" y="${frontY - 26}" text-anchor="middle" font-size="10" font-weight="600" fill="#161B24">B${i + 1}</text>`);
+    s.push(`<rect x="${x - 8}" y="${frontY - 22}" width="16" height="16" rx="3" fill="${BORNE_BLUE}"/>`);
+    s.push(boltGlyph(x, frontY - 14, 11, '#ffffff'));
+    s.push(`<text x="${x}" y="${frontY - 28}" text-anchor="middle" font-size="10" font-weight="600" fill="#161B24">B${i + 1}</text>`);
   });
 
   // ── Cotes ──

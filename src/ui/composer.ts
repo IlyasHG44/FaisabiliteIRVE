@@ -3,6 +3,7 @@ import html2canvas from 'html2canvas';
 import { getMap, composerLayers } from './map';
 import { buildTemplate } from './template';
 import { openPlanModal } from './plan';
+import { carGlyph, pmrGlyph, boltGlyph } from './icons';
 import type { Poste } from '../types';
 
 // Compositeur v3 : VRAIE carte Leaflet (mêmes fonds que la carte principale, sans
@@ -13,6 +14,8 @@ import type { Poste } from '../types';
 const SNAP_SCALE = 2;      // sur-échantillonnage html2canvas à l'export
 const SNAP_SCREEN_PX = 10; // seuil d'aimantation (px écran)
 const APS_GREEN = '#2F9E57';
+const PLACE_FILL = 'rgba(47,158,87,.68)'; // vert semi-opaque (l'aérien transparaît)
+const BORNE_BLUE = '#3547B8';             // borne — ultramarine design system
 const ENEDIS_RED = '#8F1D18';
 
 type ObjKind = 'place' | 'pmr' | 'strip' | 'borne' | 'ark' | 'tj' | 'ligne';
@@ -60,27 +63,22 @@ function mPerPx(): number {
 // ── Rendu SVG des objets (unités décimètres) — charte APS ──────────────────
 const HATCH_DEF = `<pattern id="ghatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="6" stroke="${APS_GREEN}" stroke-width="2"/></pattern>`;
 
-function evGlyph(cx: number, cy: number, s: number): string {
-  return `<g stroke="${APS_GREEN}" fill="none" stroke-width="${s * 0.14}" stroke-linecap="round" stroke-linejoin="round">` +
-    `<rect x="${cx - s * 0.32}" y="${cy - s * 0.5}" width="${s * 0.64}" height="${s}" rx="${s * 0.12}"/>` +
-    `<path d="M${cx + s * 0.06} ${cy - s * 0.28} l-${s * 0.2} ${s * 0.34} h${s * 0.24} l-${s * 0.2} ${s * 0.34}"/></g>`;
-}
-
 function kindShapes(kind: ObjKind, wM: number, hM: number): string {
   const W = wM * 10, H = hM * 10;
   const cx = W / 2, cy = H / 2;
   switch (kind) {
     case 'place':
-      return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(255,255,255,.30)" stroke="${APS_GREEN}" stroke-width="1.8"/>` + evGlyph(cx, cy, Math.min(W, H) * 0.42);
+      return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="${PLACE_FILL}" stroke="#ffffff" stroke-width="1.8"/>` +
+        carGlyph(cx, cy, Math.min(W, H) * 0.72, '#ffffff');
     case 'pmr':
-      return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(255,255,255,.30)" stroke="${APS_GREEN}" stroke-width="1.8"/>` +
-        `<text x="${cx}" y="${cy + 3.4}" text-anchor="middle" font-family="'IBM Plex Sans',sans-serif" font-size="9" font-weight="700" fill="${APS_GREEN}" stroke="#ffffff" stroke-width=".7" paint-order="stroke">PMR</text>`;
+      return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="${PLACE_FILL}" stroke="#ffffff" stroke-width="1.8"/>` +
+        pmrGlyph(cx, cy, Math.min(W, H) * 0.74, '#ffffff');
     case 'strip':
       return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(255,255,255,.28)" stroke="${APS_GREEN}" stroke-width="1.6"/>` +
         `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="url(#ghatch)"/>`;
     case 'borne':
-      return `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="1.4" fill="#161B24" stroke="#ffffff" stroke-width="1.2"/>` +
-        `<path d="M${cx + 1} ${cy - 2.4} l-1.8 2.8 h2.2 l-1.8 2.8" fill="none" stroke="#ffffff" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return `<rect x=".8" y=".8" width="${W - 1.6}" height="${H - 1.6}" rx="1.4" fill="${BORNE_BLUE}" stroke="#ffffff" stroke-width="1.2"/>` +
+        boltGlyph(cx, cy, Math.min(W, H) * 0.62, '#ffffff');
     case 'ark':
       return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(90,100,112,.50)" stroke="#39404D" stroke-width="2"/>` +
         `<rect x="4" y="4" width="${W - 8}" height="${H - 8}" fill="none" stroke="#ffffff" stroke-width=".9" stroke-dasharray="3,2"/>` +
@@ -373,6 +371,53 @@ function trenchToNearestPoste(): number | null {
   return c ? c.distanceTo(L.latLng(postes[0].lat, postes[0].lon)) : null;
 }
 
+// Chaîne de cotes sous la rangée d'emplacements (comme un plan APS). Rendue seulement
+// si les emplacements/allées partagent la même orientation (vraie « rangée »).
+function groundRowCotes(scale: number): string {
+  if (!cmap) return '';
+  const ground = objs.filter(o => o.kind === 'place' || o.kind === 'pmr' || o.kind === 'strip');
+  if (ground.length < 2) return '';
+  const norm = (d: number) => ((d % 360) + 360) % 360;
+  const deg0 = ground[0].deg;
+  const sameAxis = ground.every(o => { const dd = Math.abs(norm(o.deg) - norm(deg0)); return Math.min(dd, 360 - dd) <= 2; });
+  if (!sameAxis) return '';
+
+  const { toM, toLL } = metersRef();
+  const rad = deg0 * Math.PI / 180;
+  const ax = { x: Math.cos(rad), y: Math.sin(rad) };   // axe de la rangée (m)
+  const pe = { x: -Math.sin(rad), y: Math.cos(rad) };  // perpendiculaire (m), vers le « bas »
+  const items = ground
+    .map(o => { const m = toM(o.lat, o.lng); return { o, u: m.x * ax.x + m.y * ax.y, m }; })
+    .sort((a, b) => a.u - b.u);
+  const base = items[0].m, u0 = items[0].u;
+  const maxDepth = Math.max(...ground.map(o => o.h));
+  const off0 = maxDepth / 2 + 1.4;
+
+  const toPx = (u: number, off: number) => {
+    const ll = toLL(base.x + (u - u0) * ax.x + off * pe.x, base.y + (u - u0) * ax.y + off * pe.y);
+    const p = cmap!.latLngToContainerPoint([ll.lat, ll.lng]);
+    return { x: p.x * scale, y: p.y * scale };
+  };
+  const fmt = (m: number) => m.toFixed(2).replace('.', ',');
+  const s: string[] = [`<g font-family="'IBM Plex Mono',monospace" fill="#161B24">`];
+  const seg = (u1: number, u2: number, off: number, txt: string, fs: number) => {
+    const a = toPx(u1, off), b = toPx(u2, off);
+    s.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#161B24" stroke-width="${1.1 * scale}"/>`);
+    for (const u of [u1, u2]) {
+      const t1 = toPx(u, off - 0.4), t2 = toPx(u, off + 0.4);
+      s.push(`<line x1="${t1.x}" y1="${t1.y}" x2="${t2.x}" y2="${t2.y}" stroke="#161B24" stroke-width="${1 * scale}"/>`);
+    }
+    const mid = toPx((u1 + u2) / 2, off + 1.15);
+    s.push(`<text x="${mid.x}" y="${mid.y}" text-anchor="middle" font-size="${fs * scale}">${txt}</text>`);
+  };
+  for (const it of items) seg(it.u - it.o.w / 2, it.u + it.o.w / 2, off0, fmt(it.o.w), 9);
+  const start = items[0].u - items[0].o.w / 2;
+  const end = items[items.length - 1].u + items[items.length - 1].o.w / 2;
+  seg(start, end, off0 + 2.7, `${fmt(end - start)} m`, 10.5);
+  s.push('</g>');
+  return s.join('');
+}
+
 // ── Export PNG (capture de la carte du compositeur + objets + cartouche) ───
 async function generatePng(): Promise<void> {
   const cmapEl = document.getElementById('cmap');
@@ -392,6 +437,7 @@ async function generatePng(): Promise<void> {
     const scale = (ppm * SNAP_SCALE) / 10;
     parts.push(`<g transform="translate(${p.x * SNAP_SCALE},${p.y * SNAP_SCALE}) rotate(${o.deg}) scale(${scale}) translate(${-o.w * 5},${-o.h * 5})">${kindShapes(o.kind, o.w, o.h)}</g>`);
   }
+  parts.push(groundRowCotes(SNAP_SCALE));
   parts.push('</svg>');
 
   const svgBlob = new Blob([parts.join('')], { type: 'image/svg+xml;charset=utf-8' });

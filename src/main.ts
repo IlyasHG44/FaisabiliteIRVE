@@ -117,6 +117,12 @@ function mountSurelevation(site: Site, criteria: Criterion[], altitude: number |
 
 const SCAN_IDS = ['reseau', 'risques', 'urbanisme', 'nature', 'prescriptions', 'concurrents'];
 
+// Le backend répond en un seul appel : on échelonne la révélation des lignes du
+// scan pour garder l'effet « analyse en cours » (feedback visuel progressif).
+const SCAN_STEP_MS = 260;
+const SCAN_HOLD_MS = 420;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
 async function run() {
   const goBtn = $('go') as HTMLButtonElement;
   const statusEl = $('status');
@@ -143,8 +149,12 @@ async function run() {
     return;
   }
 
-  // Scan : tout ce qui n'est pas signalé en échec est OK
-  for (const id of SCAN_IDS) markScan(synthEl, id, !payload.sourcesKo.includes(id));
+  // Scan : tout ce qui n'est pas signalé en échec est OK — révélé ligne à ligne.
+  for (const id of SCAN_IDS) {
+    await sleep(SCAN_STEP_MS);
+    markScan(synthEl, id, !payload.sourcesKo.includes(id));
+  }
+  await sleep(SCAN_HOLD_MS);
 
   const { site, criteria, postes, competitors, overlays, altitude } = payload;
   renderMap(site, postes);
