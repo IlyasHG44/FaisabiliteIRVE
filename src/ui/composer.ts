@@ -142,6 +142,7 @@ function syncSelUi(): void {
   lastGroupRot = single ? Math.round(single.deg) : 0;
   ($('composer-dup') as HTMLButtonElement).disabled = !sel.length;
   ($('composer-del') as HTMLButtonElement).disabled = !sel.length;
+  ($('composer-electrify') as HTMLButtonElement).disabled = !sel.some(o => o.kind === 'cell');
 
   const sizeWrap = $('composer-size-wrap');
   const hWrap = $('composer-h-wrap');
@@ -558,6 +559,12 @@ export function initComposer(): void {
     const cols = Math.max(1, Math.min(30, parseInt(($('composer-grid-cols') as HTMLInputElement).value, 10) || 8));
     spawnGrid(rows, cols);
     render(); syncSelUi();
+  });
+  $('composer-electrify').addEventListener('click', () => {
+    let changed = false;
+    // Une cellule (place nue) devient une place électrique, au même emplacement.
+    for (const o of objs) if (selIds.has(o.id) && o.kind === 'cell') { o.kind = 'place'; changed = true; }
+    if (changed) { render(); syncSelUi(); }
   });
   $('composer-selall').addEventListener('click', () => {
     selIds = new Set(objs.map(o => o.id));
