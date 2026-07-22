@@ -34,6 +34,7 @@ let nextId = 1;
 let postes: Poste[] = [];
 let siteLabel = '';
 let lastGroupRot = 0;
+let marquee = false; // mode sélection par zone (rectangle) au lieu du pan carte
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -230,16 +231,18 @@ function spawnPreset(n: number, ark: boolean): void {
 // Quadrillage de places nues (repérage du parking existant) : N rangées × M colonnes,
 // chaque cellule = un objet indépendant (sélectionnable, supprimable, aimanté). On
 // supprime les cellules à électrifier et on y aimante des places/bornes.
-function spawnGrid(rows: number, cols: number): void {
+function spawnGrid(rows: number, cols: number, aisle = 0): void {
   if (!cmap) return;
   const [cw, ch] = KIND_DIMS.cell;
   const { toLL } = metersRef();
-  const totalW = cols * cw, totalH = rows * ch;
+  const gap = rows > 1 ? Math.max(0, aisle) : 0; // allée centrale entre les deux moitiés
+  const mid = Math.floor(rows / 2);
+  const totalW = cols * cw, totalH = rows * ch + gap;
   const created: Obj[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = -totalW / 2 + cw / 2 + c * cw;
-      const y = -totalH / 2 + ch / 2 + r * ch;
+      const y = -totalH / 2 + ch / 2 + r * ch + (r >= mid ? gap : 0);
       const ll = toLL(x, y);
       created.push(addObj('cell', ll.lat, ll.lng, 0, cw, ch));
     }
@@ -298,6 +301,7 @@ export function openComposer(n: number, ark: boolean): void {
   cmap.on('zoomend', updateScaleTxt);
 
   wireObjLayer();
+  setMarquee(false); // le pan carte est actif par défaut à chaque ouverture
 }
 
 function updateScaleTxt(): void {
@@ -349,6 +353,58 @@ function wireObjLayer(): void {
     target.addEventListener('pointermove', move);
     target.addEventListener('pointerup', up);
   });
+
+  // Sélection par zone : glisser sur le vide (mode actif) trace un rectangle et
+  // sélectionne les objets dont le centre est dedans (Maj = ajout à la sélection).
+  layer.addEventListener('pointerdown', e => {
+    if (!marquee || !cmap) return;
+    if ((e.target as HTMLElement).closest('.composer-obj')) return; // objet → géré au-dessus
+    const vp = document.querySelector<HTMLElement>('.composer-viewport');
+    if (!vp) return;
+    e.preventDefault();
+    const r0 = vp.getBoundingClientRect();
+    const sx = e.clientX - r0.left, sy = e.clientY - r0.top;
+    const box = document.createElement('div');
+    box.className = 'composer-marquee';
+    vp.appendChild(box);
+    const paint = (cx: number, cy: number) => {
+      const x = Math.min(sx, cx), y = Math.min(sy, cy);
+      box.style.transform = `translate(${x}px, ${y}px)`;
+      box.style.width = `${Math.abs(cx - sx)}px`;
+      box.style.height = `${Math.abs(cy - sy)}px`;
+    };
+    const move = (ev: PointerEvent) => paint(ev.clientX - r0.left, ev.clientY - r0.top);
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      box.remove();
+      const cx = ev.clientX - r0.left, cy = ev.clientY - r0.top;
+      const x1 = Math.min(sx, cx), y1 = Math.min(sy, cy), x2 = Math.max(sx, cx), y2 = Math.max(sy, cy);
+      if (x2 - x1 < 4 && y2 - y1 < 4) { // simple clic sur le vide → désélection
+        if (!ev.shiftKey) { selIds.clear(); render(); syncSelUi(); }
+        return;
+      }
+      const hit = new Set<number>(ev.shiftKey ? [...selIds] : []);
+      for (const o of objs) {
+        const p = cmap!.latLngToContainerPoint([o.lat, o.lng]);
+        if (p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2) hit.add(o.id);
+      }
+      selIds = hit;
+      render(); syncSelUi();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
+// Bascule du mode sélection par zone : désactive le pan carte et laisse la couche
+// objets capturer le glisser sur le vide.
+function setMarquee(on: boolean): void {
+  marquee = on;
+  $('composer-marquee').classList.toggle('is-active', on);
+  const layer = layerEl();
+  if (layer) layer.style.pointerEvents = on ? 'auto' : 'none';
+  if (cmap) { if (on) cmap.dragging.disable(); else cmap.dragging.enable(); }
 }
 
 function closeComposer(): void {
@@ -557,9 +613,11 @@ export function initComposer(): void {
   $('composer-grid').addEventListener('click', () => {
     const rows = Math.max(1, Math.min(20, parseInt(($('composer-grid-rows') as HTMLInputElement).value, 10) || 2));
     const cols = Math.max(1, Math.min(30, parseInt(($('composer-grid-cols') as HTMLInputElement).value, 10) || 8));
-    spawnGrid(rows, cols);
+    const aisle = Math.max(0, Math.min(30, parseFloat(($('composer-grid-aisle') as HTMLInputElement).value) || 0));
+    spawnGrid(rows, cols, aisle);
     render(); syncSelUi();
   });
+  $('composer-marquee').addEventListener('click', () => setMarquee(!marquee));
   $('composer-electrify').addEventListener('click', () => {
     let changed = false;
     // Une cellule (place nue) devient une place électrique, au même emplacement.

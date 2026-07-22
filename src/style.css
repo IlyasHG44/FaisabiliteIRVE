@@ -269,6 +269,9 @@ a { color: var(--link); text-decoration: none; } a:hover { color: var(--link-hov
 .composer-len-input { width: 70px; height: 28px; font-family: var(--font-data); font-size: var(--text-sm); }
 .composer-grid-ctl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--text-muted); }
 .composer-grid-ctl .composer-len-input { width: 64px; text-align: center; }
+.composer-grid-ctl__aisle { display: inline-flex; align-items: center; gap: 6px; }
+.safi-btn.is-active { background: var(--brand); color: #fff; border-color: var(--brand); }
+.composer-marquee { position: absolute; left: 0; top: 0; z-index: 650; pointer-events: none; border: 1.5px solid var(--brand); background: rgba(53,71,184,.14); }
 #composer-size-wrap { display: inline-flex; align-items: center; gap: 6px; }
 #composer-h-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .composer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--hairline); }
