@@ -18,13 +18,13 @@ const PLACE_FILL = 'rgba(47,158,87,.68)'; // vert semi-opaque (l'aérien transpa
 const BORNE_BLUE = '#3547B8';             // borne — ultramarine design system
 const ENEDIS_RED = '#8F1D18';
 
-type ObjKind = 'place' | 'pmr' | 'strip' | 'borne' | 'ark' | 'tj' | 'ligne';
+type ObjKind = 'place' | 'pmr' | 'strip' | 'borne' | 'ark' | 'tj' | 'ligne' | 'cell';
 
 interface Obj { id: number; kind: ObjKind; w: number; h: number; lat: number; lng: number; deg: number }
 
 const KIND_DIMS: Record<ObjKind, [number, number]> = {
   place: [2.5, 5], pmr: [3.3, 5], strip: [1.2, 5], borne: [0.8, 0.8],
-  ark: [5, 5], tj: [1.5, 1.0], ligne: [10, 0.4],
+  ark: [5, 5], tj: [1.5, 1.0], ligne: [10, 0.4], cell: [2.5, 5],
 };
 
 let cmap: L.Map | null = null;
@@ -73,6 +73,8 @@ function kindShapes(kind: ObjKind, wM: number, hM: number): string {
     case 'pmr':
       return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="${PLACE_FILL}" stroke="#ffffff" stroke-width="1.8"/>` +
         pmrGlyph(cx, cy, Math.min(W, H) * 0.74, '#ffffff');
+    case 'cell':
+      return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(255,255,255,.08)" stroke="#ffffff" stroke-width="1.6"/>`;
     case 'strip':
       return `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="rgba(255,255,255,.28)" stroke="${APS_GREEN}" stroke-width="1.6"/>` +
         `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="url(#ghatch)"/>`;
@@ -222,6 +224,27 @@ function spawnPreset(n: number, ark: boolean): void {
     addObj('borne', c.lat, c.lng, 0);
   }
   selIds.clear();
+}
+
+// Quadrillage de places nues (repérage du parking existant) : N rangées × M colonnes,
+// chaque cellule = un objet indépendant (sélectionnable, supprimable, aimanté). On
+// supprime les cellules à électrifier et on y aimante des places/bornes.
+function spawnGrid(rows: number, cols: number): void {
+  if (!cmap) return;
+  const [cw, ch] = KIND_DIMS.cell;
+  const { toLL } = metersRef();
+  const totalW = cols * cw, totalH = rows * ch;
+  const created: Obj[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = -totalW / 2 + cw / 2 + c * cw;
+      const y = -totalH / 2 + ch / 2 + r * ch;
+      const ll = toLL(x, y);
+      created.push(addObj('cell', ll.lat, ll.lng, 0, cw, ch));
+    }
+  }
+  // Grille sélectionnée en bloc : positionnable/rotatable d'un coup avant édition.
+  selIds = new Set(created.map(o => o.id));
 }
 
 // ── Ouverture ──────────────────────────────────────────────────────────────
@@ -456,6 +479,7 @@ async function generatePng(): Promise<void> {
     const nPlaces = objs.filter(o => o.kind === 'place' || o.kind === 'pmr').length;
     const nPmr = objs.filter(o => o.kind === 'pmr').length;
     const nBornes = objs.filter(o => o.kind === 'borne').length;
+    const nCells = objs.filter(o => o.kind === 'cell').length;
     const hasArk = objs.some(o => o.kind === 'ark');
     const hasTj = objs.some(o => o.kind === 'tj');
     const ligneM = objs.filter(o => o.kind === 'ligne').reduce((s, o) => s + o.w, 0);
@@ -470,6 +494,7 @@ async function generatePng(): Promise<void> {
     ctx.font = `400 ${11 * SNAP_SCALE}px 'IBM Plex Sans', sans-serif`;
     ctx.fillStyle = '#39404D';
     const parts2 = [`${nPlaces} place${nPlaces > 1 ? 's' : ''}${nPmr ? ` (dont ${nPmr} PMR)` : ''}`, `${nBornes} borne${nBornes > 1 ? 's' : ''}`];
+    if (nCells) parts2.push(`${nCells} place${nCells > 1 ? 's' : ''} existante${nCells > 1 ? 's' : ''}`);
     if (hasArk) parts2.push('EnergyArk');
     if (hasTj) parts2.push('Tarif Jaune');
     if (ligneM > 0) parts2.push(`liaisons ≈ ${Math.round(ligneM)} m`);
@@ -526,6 +551,12 @@ export function initComposer(): void {
     const n = parseInt(($('layout-n') as HTMLSelectElement).value, 10);
     const ark = ($('layout-ark') as HTMLInputElement).checked;
     spawnPreset(n, ark);
+    render(); syncSelUi();
+  });
+  $('composer-grid').addEventListener('click', () => {
+    const rows = Math.max(1, Math.min(20, parseInt(($('composer-grid-rows') as HTMLInputElement).value, 10) || 2));
+    const cols = Math.max(1, Math.min(30, parseInt(($('composer-grid-cols') as HTMLInputElement).value, 10) || 8));
+    spawnGrid(rows, cols);
     render(); syncSelUi();
   });
   $('composer-selall').addEventListener('click', () => {

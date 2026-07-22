@@ -267,6 +267,8 @@ a { color: var(--link); text-decoration: none; } a:hover { color: var(--link-hov
 #cmap { position: absolute; inset: 0; }
 .composer-objlayer { position: absolute; inset: 0; pointer-events: none; z-index: 640; }
 .composer-len-input { width: 70px; height: 28px; font-family: var(--font-data); font-size: var(--text-sm); }
+.composer-grid-ctl { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--text-muted); }
+.composer-grid-ctl .composer-len-input { width: 46px; text-align: center; }
 #composer-size-wrap { display: inline-flex; align-items: center; gap: 6px; }
 #composer-h-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .composer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--hairline); }
