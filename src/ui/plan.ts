@@ -13,6 +13,7 @@ export interface PlanData {
   energyArk: boolean;
   trenchM: number | null;
   siteLabel: string;
+  placeW?: number;
 }
 
 const fmt = (m: number) => m.toFixed(2).replace('.', ',');
@@ -20,7 +21,7 @@ const fmt = (m: number) => m.toFixed(2).replace('.', ',');
 const MARK = '<g><rect x="0" y="0" width="34" height="34" rx="8" fill="#3547B8"/><polyline points="25.8,7.5 10.2,7.5 10.2,15.6 23.8,18.4 23.8,26.5 8.2,26.5" fill="none" stroke="#fff" stroke-width="4.4"/></g>';
 
 function buildSvg(d: PlanData): string {
-  const t = buildTemplate(d.nPlaces, d.energyArk);
+  const t = buildTemplate(d.nPlaces, d.energyArk, d.placeW);
   const ppm = Math.min(620 / t.len, 40);
   const rowPx = t.len * ppm;
   const pad = 50;

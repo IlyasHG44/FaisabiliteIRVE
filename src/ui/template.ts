@@ -24,8 +24,9 @@ export interface Template {
 }
 
 export const PLACE_D = 5.0;
+export const PLACE_W = 2.8; // largeur place IRVE (base ajustable ; PMR reste 3,30 m)
 
-export function buildTemplate(nPlaces: number, energyArk: boolean): Template {
+export function buildTemplate(nPlaces: number, energyArk: boolean, placeW: number = PLACE_W): Template {
   const segs: Seg[] = [];
   const bornes: number[] = [];
   let x = 0;
@@ -37,20 +38,20 @@ export function buildTemplate(nPlaces: number, energyArk: boolean): Template {
   push(1.5, 'aisle');
   let placed = 1;
   let num = 2;
-  if (nPlaces >= 2) { push(2.5, 'place', String(num++)); placed++; }
+  if (nPlaces >= 2) { push(placeW, 'place', String(num++)); placed++; }
 
   // Paires suivantes : place | bande 1,20 (borne) | place — ou place isolée
   while (placed < nPlaces) {
     if (nPlaces - placed >= 2) {
-      push(2.5, 'place', String(num++));
+      push(placeW, 'place', String(num++));
       bornes.push(x + 0.6);
       push(1.2, 'aisle');
-      push(2.5, 'place', String(num++));
+      push(placeW, 'place', String(num++));
       placed += 2;
     } else {
       bornes.push(x + 0.6);
       push(1.2, 'aisle');
-      push(2.5, 'place', String(num++));
+      push(placeW, 'place', String(num++));
       placed += 1;
     }
   }

@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import html2canvas from 'html2canvas';
 import { getMap, composerLayers } from './map';
-import { buildTemplate } from './template';
+import { buildTemplate, PLACE_W } from './template';
 import { openPlanModal } from './plan';
 import { carGlyph, pmrGlyph, boltGlyph } from './icons';
 import type { Poste } from '../types';
@@ -23,8 +23,8 @@ type ObjKind = 'place' | 'pmr' | 'strip' | 'borne' | 'ark' | 'tj' | 'ligne' | 'c
 interface Obj { id: number; kind: ObjKind; w: number; h: number; lat: number; lng: number; deg: number }
 
 const KIND_DIMS: Record<ObjKind, [number, number]> = {
-  place: [2.5, 5], pmr: [3.3, 5], strip: [1.2, 5], borne: [0.8, 0.8],
-  ark: [5, 5], tj: [1.5, 1.0], ligne: [10, 0.4], cell: [2.5, 5],
+  place: [PLACE_W, 5], pmr: [3.3, 5], strip: [1.2, 5], borne: [0.8, 0.8],
+  ark: [5, 5], tj: [1.5, 1.0], ligne: [10, 0.4], cell: [PLACE_W, 5],
 };
 
 let cmap: L.Map | null = null;
@@ -35,6 +35,7 @@ let postes: Poste[] = [];
 let siteLabel = '';
 let lastGroupRot = 0;
 let marquee = false; // mode sélection par zone (rectangle) au lieu du pan carte
+let placeW = PLACE_W; // largeur des places/cellules créées (ajustable)
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -204,8 +205,9 @@ function trySnap(a: Obj): { dLat: number; dLng: number; deg: number } {
 // ── Ajout d'objets ─────────────────────────────────────────────────────────
 function addObj(kind: ObjKind, lat?: number, lng?: number, deg = 0, w?: number, h?: number): Obj {
   const [dw, dh] = KIND_DIMS[kind];
+  const defW = (kind === 'place' || kind === 'cell') ? placeW : dw; // base ajustable
   const c = cmap ? cmap.getCenter() : { lat: 0, lng: 0 };
-  const o: Obj = { id: nextId++, kind, w: w ?? dw, h: h ?? dh, lat: lat ?? c.lat, lng: lng ?? c.lng, deg };
+  const o: Obj = { id: nextId++, kind, w: w ?? defW, h: h ?? dh, lat: lat ?? c.lat, lng: lng ?? c.lng, deg };
   objs.push(o);
   selIds = new Set([o.id]);
   return o;
@@ -214,7 +216,7 @@ function addObj(kind: ObjKind, lat?: number, lng?: number, deg = 0, w?: number, 
 // Rangée type au centre de la vue
 function spawnPreset(n: number, ark: boolean): void {
   if (!cmap) return;
-  const tpl = buildTemplate(n, ark);
+  const tpl = buildTemplate(n, ark, placeW);
   const { toLL } = metersRef();
   for (const seg of tpl.segs) {
     const kind: ObjKind = seg.kind === 'aisle' ? 'strip' : seg.kind as ObjKind;
@@ -233,7 +235,7 @@ function spawnPreset(n: number, ark: boolean): void {
 // supprime les cellules à électrifier et on y aimante des places/bornes.
 function spawnGrid(rows: number, cols: number, aisle = 0): void {
   if (!cmap) return;
-  const [cw, ch] = KIND_DIMS.cell;
+  const cw = placeW, ch = KIND_DIMS.cell[1];
   const { toLL } = metersRef();
   const gap = rows > 1 ? Math.max(0, aisle) : 0; // allée centrale entre les deux moitiés
   const mid = Math.floor(rows / 2);
@@ -591,6 +593,15 @@ export function initComposer(): void {
     rotateSelection(v - lastGroupRot);
     lastGroupRot = v;
   });
+  ($('composer-place-w') as HTMLInputElement).addEventListener('input', e => {
+    const v = parseFloat((e.target as HTMLInputElement).value);
+    if (!Number.isFinite(v) || v < 2 || v > 5) return;
+    placeW = v;
+    // ajuste aussi les places/cellules déjà sélectionnées (base rétroactive)
+    let changed = false;
+    for (const o of objs) if (selIds.has(o.id) && (o.kind === 'place' || o.kind === 'cell')) { o.w = v; changed = true; }
+    if (changed) { render(); syncSelUi(); }
+  });
   ($('composer-w') as HTMLInputElement).addEventListener('input', e => {
     const sel = selectedObjs();
     const v = parseFloat((e.target as HTMLInputElement).value);
@@ -651,6 +662,6 @@ export function initComposer(): void {
   $('composer-plan').addEventListener('click', () => {
     const n = parseInt(($('layout-n') as HTMLSelectElement).value, 10);
     const ark = ($('layout-ark') as HTMLInputElement).checked;
-    openPlanModal({ nPlaces: n, energyArk: ark, trenchM: trenchToNearestPoste(), siteLabel });
+    openPlanModal({ nPlaces: n, energyArk: ark, trenchM: trenchToNearestPoste(), siteLabel, placeW });
   });
 }
