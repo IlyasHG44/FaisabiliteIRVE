@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import type { Country, Poste, Site } from '../types';
 import type { Station } from '../api/client';
 import { ITALY_ENABLED } from '../config';
+import { escapeHtml } from '../utils/escape';
 
 // Icônes du design system SAFI (stroke currentColor → coloré via CSS .map-pin).
 const POSTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5 12 4l8 3.5"></path><rect x="4.5" y="7.5" width="15" height="12.5" rx="1"></rect><path d="M12 7.5V20"></path><path d="M8.75 10.5l-1.5 2.75h2.25L8 16"></path><path d="M14.75 11h2.5M14.75 13.5h2.5"></path></svg>';
@@ -131,7 +132,7 @@ export function renderMap(site: Site, postes: Poste[], country: Country = 'fr'):
 
   L.circleMarker([site.lat, site.lon], {
     radius: 9, color: '#ffffff', fillColor: '#3547B8', fillOpacity: 1, weight: 3,
-  }).bindPopup(`<b>Site candidat</b><br>${site.label}`).addTo(markerLayer);
+  }).bindPopup(`<b>Site candidat</b><br>${escapeHtml(site.label)}`).addTo(markerLayer);
 
   // Les 3 postes électriques les plus proches (icône poste + numéro).
   postes.slice(0, 3).forEach((p, i) => {
@@ -157,7 +158,7 @@ export function addCompetitorMarkers(stations: Station[]): void {
   if (!markerLayer) return;
   stations.forEach(s => {
     L.marker([s.lat, s.lon], { icon: pinIcon(BORNE_SVG, 'map-pin--borne') })
-      .bindTooltip(`${s.operator ?? 'Station'} · ${Math.round(s.dist)} m`, { direction: 'top', offset: [0, -16] })
+      .bindTooltip(`${escapeHtml(s.operator ?? 'Station')} · ${Math.round(s.dist)} m`, { direction: 'top', offset: [0, -16] })
       .addTo(markerLayer!);
   });
 }

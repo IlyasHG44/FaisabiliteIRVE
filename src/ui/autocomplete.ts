@@ -1,4 +1,5 @@
 import { fetchSuggestions, type Suggestion } from '../api/client';
+import { escapeHtml } from '../utils/escape';
 import type { Site } from '../types';
 
 export function initAutocomplete(
@@ -19,7 +20,7 @@ export function initAutocomplete(
   function draw() {
     if (!items.length) { hide(); return; }
     dropdown.innerHTML = items
-      .map((it, i) => `<div data-i="${i}" class="${i === idx ? 'sel' : ''}">${it.label}<span class="ctx">${it.ctx}</span></div>`)
+      .map((it, i) => `<div data-i="${i}" class="${i === idx ? 'sel' : ''}">${escapeHtml(it.label)}<span class="ctx">${escapeHtml(it.ctx)}</span></div>`)
       .join('');
     dropdown.classList.remove('hidden');
     dropdown.querySelectorAll<HTMLElement>('div').forEach(el => {

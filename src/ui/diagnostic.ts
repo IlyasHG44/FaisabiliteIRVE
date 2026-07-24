@@ -1,4 +1,5 @@
 import type { Consequence, Country, Criterion, RiskLevel } from '../types';
+import { escapeHtml } from '../utils/escape';
 
 const CONSEQUENCE_LABEL: Record<Consequence, string> = {
   financial: '€ coût',
@@ -57,10 +58,10 @@ function renderCriterion(c: Criterion): string {
       <span class="crit-glyph sem-${SEM[c.level]}" aria-hidden="true">${GLYPH[c.level]}</span>
       <div class="crit-body">
         <div class="crit-head">
-          <span class="crit-label${dimmed}">${c.label}</span>
+          <span class="crit-label${dimmed}">${escapeHtml(c.label)}</span>
           <span class="safi-badge safi-badge--${SEM[c.level]}"><span class="safi-badge__glyph" aria-hidden="true">${GLYPH[c.level]}</span><span>${LEVEL_LABEL[c.level]}</span></span>
         </div>
-        <p class="crit-detail">${c.detail}</p>
+        <p class="crit-detail">${escapeHtml(c.detail)}</p>
         ${tags ? `<div class="crit-tags">${tags}</div>` : ''}
       </div>
     </article>`;
@@ -123,7 +124,7 @@ export function renderDiagnostic(
   synthEl.innerHTML = `
     <div class="synth-head">
       <div class="synth-meta"><span>${formatDate()}</span><span>·</span><span>Pré-diagnostic — filtre amont</span></div>
-      <div class="synth-addr">${siteLabel}</div>
+      <div class="synth-addr">${escapeHtml(siteLabel)}</div>
       <div class="synth-summary">${summary}</div>
     </div>
     <div class="safi-statrow">${cells}</div>
@@ -155,7 +156,7 @@ export function renderDiagnosticScan(el: HTMLElement, siteLabel: string, country
   el.className = 'scan-card';
   el.innerHTML = `
     <p class="scan-kicker">Analyse en cours</p>
-    <h2 class="scan-addr">${siteLabel}</h2>
+    <h2 class="scan-addr">${escapeHtml(siteLabel)}</h2>
     <p class="scan-lead">Interrogation des bases publiques. Aucune décision automatique — l'outil collecte et qualifie.</p>
     <div class="scan-track"><div class="scan-bar" id="scan-bar" style="width:0%"></div></div>
     <ul class="scan-list">
@@ -180,5 +181,5 @@ export function markScan(el: HTMLElement, id: string, ok: boolean): void {
 
 export function renderDiagnosticError(el: HTMLElement, message: string): void {
   el.className = '';
-  el.innerHTML = `<div class="diag-err">Diagnostic indisponible — ${message}</div>`;
+  el.innerHTML = `<div class="diag-err">Diagnostic indisponible — ${escapeHtml(message)}</div>`;
 }

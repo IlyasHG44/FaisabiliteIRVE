@@ -7,6 +7,7 @@ import { renderSurelevation, renderSiteAltitude } from './ui/surelevation';
 import { initLayoutPanel, setLayoutContext } from './ui/layout';
 import { initPlanModal } from './ui/plan';
 import { initComposer } from './ui/composer';
+import { escapeHtml } from './utils/escape';
 import type { Criterion, Poste, Site } from './types';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -76,8 +77,8 @@ function renderCompetitors(el: HTMLElement, stations: Station[]): void {
     return;
   }
   const rows = stations.map(s => {
-    const op = s.operator ?? s.name;
-    const pw = s.powerKW ? ` · ${s.powerKW} kW` : '';
+    const op = escapeHtml(s.operator ?? s.name);
+    const pw = s.powerKW ? ` · ${escapeHtml(s.powerKW)} kW` : '';
     return `<li><span class="comp-op">${BORNE_ICON}<span class="comp-name" title="${op}${pw}">${op}</span></span><span class="poste-dist">${Math.round(s.dist)} m</span></li>`;
   }).join('');
   el.innerHTML = `${head}<ul class="postes-list">${rows}</ul>`;

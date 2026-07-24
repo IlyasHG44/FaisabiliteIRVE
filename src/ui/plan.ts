@@ -3,6 +3,7 @@
 
 import { buildTemplate, PLACE_D } from './template';
 import { carGlyph, pmrGlyph, boltGlyph } from './icons';
+import { escapeHtml } from '../utils/escape';
 
 const APS_GREEN = '#2F9E57';
 const PLACE_FILL = '#3FAE68';   // vert plein (fond blanc du plan)
@@ -95,7 +96,7 @@ function buildSvg(d: PlanData): string {
   s.push(`<line x1="8" y1="${cartTop}" x2="${W - 8}" y2="${cartTop}" stroke="#161B24" stroke-width="1.5"/>`);
   s.push(`<g transform="translate(${pad - 18},${cartTop + 18})">${MARK}</g>`);
   s.push(`<text x="${pad + 30}" y="${cartTop + 32}" font-size="15" font-weight="700" fill="#161B24">Esquisse d'implantation IRVE</text>`);
-  s.push(`<text x="${pad + 30}" y="${cartTop + 50}" font-size="11.5" fill="#39404D">${d.siteLabel}</text>`);
+  s.push(`<text x="${pad + 30}" y="${cartTop + 50}" font-size="11.5" fill="#39404D">${escapeHtml(d.siteLabel)}</text>`);
   s.push(`<text x="${pad + 30}" y="${cartTop + 67}" font-size="10.5" fill="#6B7689">${d.nPlaces} places équipées (dont 1 PMR) · ${nb} borne${nb > 1 ? 's' : ''}${d.energyArk ? ' · EnergyArk 5×5 m' : ''} · ${new Date().toLocaleDateString('fr-FR')}</text>`);
   s.push(`<text x="${W - 22}" y="${cartTop + 32}" text-anchor="end" font-size="10" fill="#6B7689">SAFI · HG Capital</text>`);
   s.push(`<text x="${W - 22}" y="${cartTop + 48}" text-anchor="end" font-size="10" fill="#8F1D18">Esquisse indicative — ne vaut pas plan d'exécution</text>`);
