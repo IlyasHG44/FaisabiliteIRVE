@@ -70,6 +70,15 @@ function inondationLayer(): L.TileLayer.WMS {
   });
 }
 
+// Aléa inondation (intensité — Directive Inondation) : aide à juger le besoin de
+// surélévation. Couche d'affichage seule (non interrogeable côté service).
+function aleaInondationLayer(): L.TileLayer.WMS {
+  return L.tileLayer.wms(GEORISQUES_WMS, {
+    layers: 'DI_COVADIS_ALEA_SYNT', format: 'image/png', transparent: true, version: '1.3.0',
+    opacity: 0.5, attribution: '© Géorisques / BRGM',
+  });
+}
+
 // Cartografia catastale italienne (Agenzia delle Entrate, WMS INSPIRE).
 const CATASTO_IT_WMS = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
 
@@ -103,7 +112,7 @@ function initMap(country: Country): L.Map {
   satellite.addTo(m); // satellite par défaut (effet "vue du ciel")
   L.control.layers(
     { 'Satellite (IGN)': satellite, 'Plan': plan },
-    { 'Parcelles cadastrales': cadastreLayer(), 'Zonage inondation (PPRi)': inondationLayer() },
+    { 'Parcelles cadastrales': cadastreLayer(), 'Zonage inondation (PPRi)': inondationLayer(), 'Aléa inondation (intensité)': aleaInondationLayer() },
     { collapsed: true },
   ).addTo(m);
   return m;

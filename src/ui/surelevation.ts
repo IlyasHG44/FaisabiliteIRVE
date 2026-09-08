@@ -19,6 +19,12 @@ function georisquesLink(site: Site): string {
   return `${base}?${p.toString()}`;
 }
 
+// Géoportail de l'Urbanisme : centre la carte sur le point ; le PPRi y figure en
+// servitude (PM1) avec règlement + cartes des cotes téléchargeables.
+function gpuLink(site: Site): string {
+  return `https://www.geoportail-urbanisme.gouv.fr/map/#tile=1&lon=${site.lon}&lat=${site.lat}&zoom=16`;
+}
+
 function renderResult(el: HTMLElement, alt: number | null, cote: number | null): void {
   if (alt === null) {
     el.innerHTML = '<span class="sur-muted">Altitude du site indisponible à ce point (hors couverture des données altimétriques).</span>';
@@ -43,6 +49,7 @@ export function renderSiteAltitude(el: HTMLElement, altitude: number | null): vo
 
 export function renderSurelevation(el: HTMLElement, site: Site, altitude: number | null): void {
   const link = georisquesLink(site);
+  const gpu = gpuLink(site);
   el.innerHTML = `
     <details class="theme" open>
       <summary class="theme-head">
@@ -53,10 +60,19 @@ export function renderSurelevation(el: HTMLElement, site: Site, altitude: number
       </summary>
       <div class="sur-inner">
         <p class="sur-lead">
-          Site en zone PPR inondation. Consulte le zonage réglementaire
-          (<a href="${link}" target="_blank" rel="noopener">consulter le PPRi du site ↗</a>),
-          relève la <b>cote de référence</b> la plus proche, puis saisis-la ci-dessous.
+          Site en zone PPR inondation. Ouvre le PPRi
+          (<a href="${link}" target="_blank" rel="noopener">rapport Géorisques ↗</a> ·
+          <a href="${gpu}" target="_blank" rel="noopener">documents PPRi (GPU) ↗</a>),
+          relève la <b>cote de référence</b>, puis saisis-la ci-dessous.
         </p>
+        <details class="sur-help">
+          <summary>Où trouver la cote de référence ?</summary>
+          <ul>
+            <li>Sur la <b>carte des cotes / PHEC</b> du PPRi (souvent en isocotes) : lis la valeur en <b>m NGF</b> au droit du site.</li>
+            <li>Le <b>règlement écrit</b> dit quelle cote appliquer (ex. <i>PHEC + revanche de 20 cm</i>).</li>
+            <li>Si seule une <b>hauteur d'eau</b> est donnée : <b>cote ≈ altitude du terrain + hauteur d'eau</b>.</li>
+          </ul>
+        </details>
         <div class="sur-row">
           <label class="sur-field">
             Altitude du site
