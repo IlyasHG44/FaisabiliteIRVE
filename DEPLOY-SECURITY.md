@@ -13,7 +13,9 @@ Navigateur ── GET /api/diagnostic?q=…  ──►  Netlify Function (serveu
   métier, aucun seuil, aucune règle. Vérifié par grep du bundle `dist/` et par la
   trace réseau (un seul appel `/api/diagnostic`).
 - **Côté serveur** (`netlify/functions/`) : `diagnostic.mjs` (orchestration + règles),
-  `suggest.mjs` (autocomplétion), `lib/` (connecteurs + `rules.mjs`).
+  `suggest.mjs` (autocomplétion), `lib/` (connecteurs + `rules.mjs` + `capareseau-data.mjs`,
+  capacités d'accueil en injection des postes sources, rafraîchies par
+  `node scripts/refresh-capareseau.mjs`).
   **Ces fichiers ne sont jamais servis au client.**
 - Restent visibles côté client (assumé, non sensible) : tuiles de fond de carte
   (IGN/OSM), couches d'affichage WMS (cadastre, zonage inondation), lien public
@@ -45,3 +47,5 @@ Navigateur ── GET /api/diagnostic?q=…  ──►  Netlify Function (serveu
 ## 5. À ne jamais publier
 - Le code source (repo privé) — Netlify ne sert que `dist/` + exécute les fonctions.
 - `docs/regles-verdict.md` et `netlify/functions/lib/rules.mjs` : le cœur métier.
+- `netlify/functions/lib/capareseau-data.mjs` : jeu de données servi uniquement via la fonction
+  (source Capareseau/RTE, réutilisation permise avec mention de la source — mention affichée).

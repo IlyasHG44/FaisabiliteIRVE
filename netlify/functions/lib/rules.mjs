@@ -5,6 +5,8 @@ const SUP_MONUMENT = 'AC1';
 const SUP_PPR_NATUREL = 'PM1';
 const RACC_OK = 50;
 const RACC_WATCH = 150;
+// Puissance type d'une batterie (BESS) Atlante, en MW — seuil de l'injection.
+const BESS_POWER_MW = 0.836;
 
 // Tout critère qui menace la faisabilité est remonté en "point d'attention".
 export function escalateFeasibility(criteria) {
@@ -33,6 +35,37 @@ export function raccordementCriterion(postes, postesOk = true, enedisServed = tr
     return { id: 'raccordement', label: 'Raccordement réseau', level: 'watch', detail: `Poste le plus proche à ${d} m — linéaire modéré.`, consequences: ['financial'] };
   }
   return { id: 'raccordement', label: 'Raccordement réseau', level: 'risk', detail: `Poste le plus proche à ${d} m — linéaire important.`, consequences: ['financial'] };
+}
+
+// Réinjection batterie : capacité d'accueil en injection des postes sources proches.
+// Donnée S3REnR (réservée aux EnR) → indicateur pour le stockage, jamais un verdict :
+// on ne monte donc pas en "point d'attention" (pas de conséquence 'feasibility').
+const fmtMw = (mw) => `${mw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW`;
+const fmtKm = (km) => `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
+
+export function injectionCriterion(postesSources) {
+  const base = { id: 'injection', label: `Réinjection batterie (${Math.round(BESS_POWER_MW * 1000)} kW)` };
+  const nearest = postesSources[0];
+  if (!nearest || nearest.dispo == null) {
+    return { ...base, level: 'watch', detail: 'Capacité d\'accueil en injection non disponible pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
+  }
+
+  const others = postesSources.slice(1)
+    .filter(p => p.dispo != null)
+    .map(p => `${p.n} (${fmtKm(p.km)}, ${fmtMw(p.dispo)})`)
+    .join(', ');
+  const parts = [
+    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}) — ${fmtMw(nearest.dispo)} disponibles en injection${nearest.tx ? `, remplissage ${nearest.tx}` : ''}.`,
+    others ? `Autres postes proches : ${others}.` : '',
+    nearest.dispo <= 0 && nearest.tvx ? `Travaux prévus : ${nearest.tvx}.` : '',
+    nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW (applicabilité au stockage à vérifier).` : '',
+    `Capacités réservées aux EnR : indicateur à confirmer par l'étude de raccordement. Source : Capareseau (RTE), données du ${nearest.u}.`,
+  ];
+  const detail = parts.filter(Boolean).join(' ');
+
+  if (nearest.dispo <= 0) return { ...base, level: 'risk', detail, consequences: ['financial', 'delay'] };
+  if (nearest.dispo < BESS_POWER_MW) return { ...base, level: 'watch', detail, consequences: ['delay'] };
+  return { ...base, level: 'ok', detail, consequences: [] };
 }
 
 export function reseauxCriterion() {

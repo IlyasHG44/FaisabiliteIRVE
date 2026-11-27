@@ -32,7 +32,7 @@ const ORDER: RiskLevel[] = ['blocker', 'risk', 'watch', 'ok'];
 
 interface Group { key: string; title: string; icon: string; ids: string[] }
 const GROUPS: Group[] = [
-  { key: 'reseau', title: 'Réseau électrique', icon: 'zap', ids: ['raccordement', 'reseaux'] },
+  { key: 'reseau', title: 'Réseau électrique', icon: 'zap', ids: ['raccordement', 'injection', 'reseaux'] },
   { key: 'naturels', title: 'Risques naturels', icon: 'mountain', ids: ['seisme', 'argiles', 'radon', 'mvt', 'cavites', 'inondation', 'nappe', 'inondazione', 'frane'] },
   { key: 'techno', title: 'Risques technologiques', icon: 'flame', ids: ['pollution', 'icpe'] },
   { key: 'urba', title: 'Urbanisme & environnement', icon: 'landmark', ids: ['plu', 'prescriptions', 'monument', 'nature', 'urbanistica'] },

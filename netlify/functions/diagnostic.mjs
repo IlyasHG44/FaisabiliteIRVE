@@ -7,9 +7,10 @@ import { fetchRisks } from './lib/georisques.mjs';
 import { fetchUrbanisme, fetchNature, fetchPrescriptions } from './lib/apicarto.mjs';
 import { fetchStations } from './lib/irve.mjs';
 import { fetchElevation } from './lib/alti.mjs';
+import { nearestPostesSources } from './lib/capareseau.mjs';
 import {
   escalateFeasibility, raccordementCriterion, reseauxCriterion, riskCriteria,
-  urbanismeCriteria, natureCriterion, prescriptionCriterion, bornesCriterion,
+  urbanismeCriteria, natureCriterion, prescriptionCriterion, bornesCriterion, injectionCriterion,
 } from './lib/rules.mjs';
 
 const RADIUS_M = 2000;
@@ -69,7 +70,11 @@ export async function handler(event) {
   ]);
   if (!postesOk) ko.push('reseau');
 
-  const built = [raccordementCriterion(postes, postesOk, enedisServed), reseauxCriterion()];
+  const built = [
+    raccordementCriterion(postes, postesOk, enedisServed),
+    injectionCriterion(nearestPostesSources(site.lat, site.lon)),
+    reseauxCriterion(),
+  ];
   if (risks) built.push(...riskCriteria(risks));
   if (urb) built.push(...urbanismeCriteria(urb, risks));
   if (nature) built.push(natureCriterion(nature));
