@@ -139,6 +139,22 @@ export function riskCriteria(r) {
   return out;
 }
 
+// Liens publics vers le document d'urbanisme (Géoportail de l'Urbanisme).
+const GPU_DOC_URL = 'https://www.geoportail-urbanisme.gouv.fr/document/by-id/';
+const GPU_FILES_URL = 'https://data.geopf.fr/annexes/gpu/documents/';
+
+function pluLinks(urb) {
+  if (!urb.gpuDocId) return [];
+  const id = encodeURIComponent(urb.gpuDocId);
+  const links = [];
+  if (urb.gpuPartition && urb.reglementFile) {
+    const file = `${encodeURIComponent(urb.gpuPartition)}/${id}/${encodeURIComponent(urb.reglementFile)}`;
+    links.push({ label: 'Règlement (PDF)', url: GPU_FILES_URL + file });
+  }
+  links.push({ label: "Document sur le Géoportail de l'Urbanisme", url: GPU_DOC_URL + id });
+  return links;
+}
+
 export function urbanismeCriteria(urb, risks) {
   const out = [];
   const t = (urb.pluType ?? '').toUpperCase();
@@ -151,7 +167,7 @@ export function urbanismeCriteria(urb, risks) {
     const detail = isNA
       ? `Zone ${urb.pluZone} (non constructible a priori). Les équipements d'intérêt collectif / réseaux publics y sont quasi systématiquement admis sous condition — à confirmer dans le règlement${ref}.`
       : `Zone ${urb.pluZone}${urb.pluLabel ? ` — ${urb.pluLabel}` : ''}.`;
-    out.push({ id: 'plu', label: 'Zonage PLU', level, detail, consequences: isNA ? ['feasibility'] : [] });
+    out.push({ id: 'plu', label: 'Zonage PLU', level, detail, consequences: isNA ? ['feasibility'] : [], links: pluLinks(urb) });
   } else {
     out.push({ id: 'plu', label: 'Zonage PLU', level: 'watch', detail: 'Aucun document d\'urbanisme numérisé au point — à vérifier en mairie.', consequences: [] });
   }

@@ -25,6 +25,8 @@ export async function fetchUrbanisme(lat, lon) {
     pluLabel: zone?.libelong ?? null,
     pluType: zone?.typezone ?? null,
     reglementFile: zone?.nomfic ?? null,
+    gpuDocId: zone?.gpu_doc_id || null,
+    gpuPartition: zone?.partition || null,
     supTypes: [...new Set(supTypes)],
     zoneFeature,
     pprFeatures,

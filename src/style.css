@@ -205,6 +205,9 @@ a { color: var(--link); text-decoration: none; } a:hover { color: var(--link-hov
 .crit-label.is-dimmed { color: var(--text-muted); font-weight: var(--weight-medium); }
 .crit-detail { font-size: var(--text-sm); color: var(--text-body); line-height: var(--leading-snug); }
 .crit-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.crit-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-1); }
+.crit-link { font-size: var(--text-sm); font-weight: 600; color: var(--accent-600); text-decoration: none; }
+.crit-link:hover { text-decoration: underline; }
 .impact { font-family: var(--font-data); font-size: 11px; padding: 2px var(--space-2); border-radius: var(--radius-sm); border: 1px solid; }
 .impact-financial { background: var(--verifier-100); color: var(--verifier-700); border-color: var(--verifier-300); }
 .impact-delay { background: var(--compte-100); color: var(--compte-700); border-color: var(--compte-300); }

@@ -35,4 +35,10 @@ export interface Criterion {
   level: RiskLevel;
   detail: string; // constat lisible (ex. "Séisme zone 2 - FAIBLE")
   consequences: Consequence[];
+  links?: CriterionLink[]; // documents de référence (ex. règlement du PLU)
+}
+
+export interface CriterionLink {
+  label: string;
+  url: string;
 }

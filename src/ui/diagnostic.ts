@@ -48,6 +48,17 @@ export function getThemeToc(criteria: Criterion[]): ThemeTocEntry[] {
     .filter(e => e.count > 0);
 }
 
+// Liens de référence : https uniquement (les URL viennent du backend, on ne fait pas
+// confiance aveuglément), libellé et URL échappés, ouverture dans un nouvel onglet.
+function renderLinks(c: Criterion): string {
+  const safe = (c.links ?? []).filter(l => /^https:\/\//.test(l.url));
+  if (!safe.length) return '';
+  const items = safe
+    .map(l => `<a class="crit-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)} ↗</a>`)
+    .join('');
+  return `<div class="crit-links">${items}</div>`;
+}
+
 function renderCriterion(c: Criterion): string {
   const tags = c.consequences
     .map(k => `<span class="impact impact-${k}">${CONSEQUENCE_LABEL[k]}</span>`)
@@ -63,6 +74,7 @@ function renderCriterion(c: Criterion): string {
         </div>
         <p class="crit-detail">${escapeHtml(c.detail)}</p>
         ${tags ? `<div class="crit-tags">${tags}</div>` : ''}
+        ${renderLinks(c)}
       </div>
     </article>`;
 }
