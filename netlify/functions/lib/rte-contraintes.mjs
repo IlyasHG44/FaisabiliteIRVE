@@ -4,6 +4,8 @@ import { RTE_CONTRAINTES, RTE_CONTRAINTES_DATE } from './rte-contraintes-data.mj
 
 const toFrDate = (iso) => iso.split('-').reverse().join('/');
 
+export const rteDataDate = () => toFrDate(RTE_CONTRAINTES_DATE);
+
 export function rteConstraint(posteCode) {
   const c = posteCode ? RTE_CONTRAINTES[posteCode] : null;
   return c ? { ...c, date: toFrDate(RTE_CONTRAINTES_DATE) } : null;

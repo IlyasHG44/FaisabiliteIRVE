@@ -70,7 +70,7 @@ function renderCriterion(c: Criterion): string {
       <div class="crit-body">
         <div class="crit-head">
           <span class="crit-label${dimmed}">${escapeHtml(c.label)}</span>
-          <span class="safi-badge safi-badge--${SEM[c.level]}"><span class="safi-badge__glyph" aria-hidden="true">${GLYPH[c.level]}</span><span>${LEVEL_LABEL[c.level]}</span></span>
+          <span class="safi-badge safi-badge--${SEM[c.level]}"><span class="safi-badge__glyph" aria-hidden="true">${GLYPH[c.level]}</span><span>${escapeHtml(c.badge ?? LEVEL_LABEL[c.level])}</span></span>
         </div>
         <p class="crit-detail">${escapeHtml(c.detail)}</p>
         ${tags ? `<div class="crit-tags">${tags}</div>` : ''}

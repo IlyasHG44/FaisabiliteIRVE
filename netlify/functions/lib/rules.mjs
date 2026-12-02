@@ -8,7 +8,6 @@ const RACC_WATCH = 150;
 // Puissance de raccordement en injection d'un site batterie type (BT, bridage statique,
 // symétrique au soutirage — constaté sur une convention Enedis réelle). Au-delà de 250 kVA → HTA.
 const INJECTION_POWER_KVA = 250;
-const INJECTION_POWER_MW = INJECTION_POWER_KVA / 1000; // cos φ ≈ 1
 
 // Tout critère qui menace la faisabilité est remonté en "point d'attention".
 export function escalateFeasibility(criteria) {
@@ -39,134 +38,99 @@ export function raccordementCriterion(postes, postesOk = true, enedisServed = tr
   return { id: 'raccordement', label: 'Raccordement réseau', level: 'risk', detail: `Poste le plus proche à ${d} m — linéaire important.`, consequences: ['financial'] };
 }
 
-// Réinjection batterie.
-// Signal principal : statut de la zone de poste source sur la carte Enedis des zones en
-// contrainte. Établie pour la production, elle reflète une contrainte réseau (souvent RTE)
-// qui s'applique aussi au stockage : sur les retours Enedis réels analysés, tous ceux reçus en
-// zone saturée sont négatifs, et un site en zone très favorable a obtenu son devis.
-// Complément : réserve EnR (S3REnR) Capareseau — quota de production, peu discriminant seul
-// (réserve épuisée sur un site pourtant accepté) : jamais au-dessus de "watch" sans carte.
+// Réinjection batterie — verdict en 3 états, puis une ligne par source.
+// Signal principal : la carte Enedis des zones en contrainte (saturée → « Zone saturée »).
+// « À vérifier » si : zone en tension, contrainte RTE à 3–5 ans sur le poste, forte hausse du
+// stockage en file d'attente dans le département (la carte, établie pour la production, ne voit
+// pas les batteries en file : cas réel d'absence de solution en zone favorable), ou site hors carte.
+// La réserve S3REnR (Capareseau) est un quota de production : affichée à titre indicatif seulement.
 const fmtMw = (mw) => `${mw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW`;
 const fmtKm = (km) => `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 const ENEDIS_MAP_URL = 'https://observatoire.enedis.fr/services/carte-zones-contrainte-projets-enr/carte';
 
-const ZONE_RULES = {
-  SATUREE: { level: 'blocker', consequences: ['feasibility', 'delay'], text: 'Zone saturée sur la carte Enedis : aucune capacité d\'accueil avant au moins 5 ans. Les demandes y sont en pratique suspendues jusqu\'à la révision du S3REnR régional.' },
-  EN_TENSION: { level: 'risk', consequences: ['delay'], text: 'Zone en tension sur la carte Enedis : capacité d\'accueil limitée, refus ou délai possibles — à sécuriser par une pré-étude Enedis.' },
-  FAVORABLE: { level: 'ok', consequences: [], text: 'Zone favorable sur la carte Enedis.' },
-  TRES_FAVORABLE: { level: 'ok', consequences: [], text: 'Zone très favorable sur la carte Enedis.' },
-  ELD: { level: 'watch', consequences: [], text: 'Zone non opérée par Enedis (régie locale) : capacité à vérifier auprès du gestionnaire local.' },
+const MARK = { ok: '✓', warn: '⚠', bad: '✕', info: 'ℹ' };
+const ZONE_LABEL = {
+  TRES_FAVORABLE: 'très favorable',
+  FAVORABLE: 'favorable',
+  EN_TENSION: 'en tension (capacité d\'accueil limitée)',
+  SATUREE: 'saturée (aucune capacité d\'accueil avant au moins 5 ans)',
+  ELD: 'non opérée par Enedis (régie locale)',
 };
+const ZONES_TO_CHECK = new Set(['EN_TENSION', 'ELD']);
+
+// Forte hausse du stockage en file d'attente : ≥ 20 MW et au moins ×5 en un an.
+const SURGE_MIN_MW = 20;
+const SURGE_FACTOR = 5;
+const SURGE_FLOOR_MW = 0.5;
+const isStorageSurge = (q) => !!q && q.qs >= SURGE_MIN_MW && q.qs >= SURGE_FACTOR * Math.max(q.qs1y, SURGE_FLOOR_MW);
 
 // Capareseau note parfois « Sans Objet », « 0 » ou « . » au lieu de laisser le champ vide.
 const worksText = (tvx) => String(tvx ?? '').replace(/\s+/g, ' ').trim();
 const hasWorks = (tvx) => !!worksText(tvx) && !/^(sans objet|so|-|0|\.)$/i.test(worksText(tvx));
 
-function reserveText(p) {
-  const total = p.cr != null ? `Réserve EnR (S3REnR) : ${fmtMw(p.cr)}, dont ` : 'Réserve EnR (S3REnR) : ';
-  const fill = p.tx ? ` (remplissage ${p.tx})` : '';
-  return `${total}${fmtMw(p.dispo)} encore disponible${p.dispo > 1 ? 's' : ''}${fill}.`;
-}
-
-// Détail Capareseau, utilisé seulement en repli quand la carte Enedis ne couvre pas le site :
-// réserve S3REnR (quota EnR, indicatif pour une batterie), autres postes, travaux prévus.
-function capareseauParts(postesSources) {
-  const nearest = postesSources[0];
-  if (!nearest || nearest.dispo == null) return { parts: [], isEnough: null, date: null };
-  const isEnough = nearest.dispo >= INJECTION_POWER_MW;
-  const others = postesSources.slice(1)
+function postesLine(postes) {
+  const list = postes
     .filter(p => p.dispo != null)
-    .map(p => `${p.n} (${fmtKm(p.km)}, ${fmtMw(p.dispo)} dispo.)`)
-    .join(', ');
-  const verdict = isEnough
-    ? `Suffisant pour ${INJECTION_POWER_KVA} kVA.`
-    : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${INJECTION_POWER_KVA} kVA`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`;
-  const parts = [
-    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}). ${reserveText(nearest)}`,
-    verdict,
-    others ? `Autres postes proches : ${others}.` : '',
-    !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${worksText(nearest.tvx)}.` : '',
-  ];
-  return { parts, isEnough, date: nearest.u };
+    .map(p => `${p.n} ${fmtKm(p.km)} · ${fmtMw(p.dispo)}`)
+    .join(' | ');
+  return list ? `${MARK.info} Postes sources proches (réserve EnR S3REnR, indicatif pour une batterie) : ${list}` : '';
 }
 
-// Avec la carte Enedis : une phrase sur le poste, sans la réserve S3REnR (qui la contredirait
-// à tort) ; travaux prévus mentionnés seulement si la situation n'est pas favorable.
-function zonePosteParts(nearest, isClear) {
-  if (!nearest) return [];
-  if (isClear) return [`Pas de contrainte d'injection identifiée sur le poste source le plus proche (${nearest.n}, ${fmtKm(nearest.km)}).`];
-  return [
-    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}).`,
-    hasWorks(nearest.tvx) ? `Travaux prévus au poste : ${worksText(nearest.tvx)}.` : '',
-  ];
+function zoneLine(status) {
+  if (!status) return `${MARK.warn} Zone Enedis : site hors carte — capacité à vérifier auprès du gestionnaire de réseau`;
+  const mark = status === 'SATUREE' ? MARK.bad : ZONES_TO_CHECK.has(status) ? MARK.warn : MARK.ok;
+  return `${mark} Zone Enedis : ${ZONE_LABEL[status]}`;
 }
 
-// Pression de la file d'attente du département : information d'anticipation, affichée
-// seulement si notable (quart le plus chargé en stockage, ou stockage ≥ 20 MW ayant doublé).
-const QUEUE_HIGH_PERCENTILE = 75;
-const QUEUE_STORAGE_MIN_MW = 20;
-const fmtMwInt = (mw) => `${Math.round(mw).toLocaleString('fr-FR')} MW`;
-
-function pressureText(queue) {
-  if (!queue) return '';
-  const isTopQuartile = queue.pQs >= QUEUE_HIGH_PERCENTILE;
-  const hasDoubled = queue.qs >= QUEUE_STORAGE_MIN_MW && queue.qs >= 2 * queue.qs1y;
-  if (!isTopQuartile && !hasDoubled) return '';
-  const trend = queue.qs1y >= 1
-    ? `${queue.qs >= queue.qs1y ? '+' : ''}${Math.round((100 * (queue.qs - queue.qs1y)) / queue.qs1y)} % sur un an`
-    : 'contre moins de 1 MW il y a un an';
-  const rank = isTopQuartile ? ', parmi les départements les plus chargés en stockage' : '';
-  return `File d'attente de raccordement (${queue.nom}) : ${fmtMwInt(queue.qs)} de stockage en attente (${trend})${rank} — forte concurrence pour la capacité d'injection : déposer la demande tôt.`;
-}
-
-// Contrainte RTE à 3–5 ans sur le poste le plus proche (signal indépendant de la carte Enedis).
-function rteText(rte, posteName) {
+function rteLine(rte, posteName) {
+  const poste = posteName ? `le poste ${posteName}` : 'le poste le plus proche';
+  if (!rte) return `${MARK.ok} RTE : aucune contrainte identifiée sur ${poste}`;
   const occ = rte.occ ? ` (occurrence ${rte.occ.split(':')[0].trim().toLowerCase()})` : '';
-  return `Contrainte RTE identifiée à 3–5 ans sur l'ouvrage ${rte.o}, que l'injection du poste ${posteName} aggrave${occ} : c'est le motif des suspensions Enedis observées.`;
+  return `${MARK.warn} RTE : contrainte à 3–5 ans sur l'ouvrage ${rte.o}${occ}, aggravée par l'injection sur ${poste}`;
 }
 
-// Niveau : la carte Enedis prime ; une contrainte RTE relève un site sinon favorable ;
-// sans carte ni contrainte, la réserve Capareseau ne dépasse jamais "watch".
-function injectionLevel(rule, rte, capa) {
-  if (rule && rule.level !== 'ok') return { level: rule.level, consequences: rule.consequences };
-  if (rte) return { level: rule ? 'watch' : 'risk', consequences: ['delay'] };
-  if (rule) return { level: 'ok', consequences: [] };
-  if (capa.isEnough === null) return null;
-  return capa.isEnough ? { level: 'ok', consequences: [] } : { level: 'watch', consequences: ['delay'] };
+function queueLine(queue) {
+  if (!queue) return '';
+  const mw = (v) => (v < 1 ? 'moins de 1 MW' : `${Math.round(v).toLocaleString('fr-FR')} MW`);
+  const trend = `${mw(queue.qs1y)} → ${mw(queue.qs)} en un an`;
+  return isStorageSurge(queue)
+    ? `${MARK.warn} File d'attente stockage (${queue.nom}) : forte hausse, ${trend} — la carte Enedis peut ne pas refléter la saturation liée aux batteries`
+    : `${MARK.ok} File d'attente stockage (${queue.nom}) : ${trend}`;
 }
 
-// context : { zone: { status, date }, rte: { o, pct, occ, per, date }, queue: file d'attente du département }
+function injectionVerdict(status, rte, surge) {
+  if (status === 'SATUREE') return { level: 'blocker', badge: 'Zone saturée', consequences: ['feasibility', 'delay'] };
+  if (!status || ZONES_TO_CHECK.has(status) || rte || surge) return { level: 'risk', badge: 'À vérifier', consequences: ['delay'] };
+  return { level: 'ok', badge: 'Conforme', consequences: [] };
+}
+
+// context : { zone: { status, date }, rte: { o, occ, ... } | null, rteDate, queue }
 export function injectionCriterion(postesSources, context = {}) {
-  const { zone = null, rte = null, queue = null } = context;
-  const base = {
+  const { zone = null, rte = null, rteDate = null, queue = null } = context;
+  const status = zone?.status ?? null;
+  const nearest = postesSources[0];
+  const verdict = injectionVerdict(status, rte, isStorageSurge(queue));
+  const sources = [
+    zone?.date ? `Enedis, carte des zones en contrainte (${zone.date})` : '',
+    rteDate ? `RTE, contraintes à 3–5 ans (${rteDate})` : '',
+    nearest?.u ? `Capareseau/RTE (${nearest.u})` : '',
+    queue?.date ? `Enedis, file d'attente (${queue.date})` : '',
+  ].filter(Boolean).join(' · ');
+  const lines = [
+    postesLine(postesSources),
+    zoneLine(status),
+    rteLine(rte, nearest?.n),
+    queueLine(queue),
+    verdict.level !== 'ok' && nearest && hasWorks(nearest.tvx) ? `${MARK.info} Travaux prévus au poste ${nearest.n} : ${worksText(nearest.tvx)}` : '',
+    `À confirmer par la demande de raccordement. Sources : ${sources}.`,
+  ].filter(Boolean);
+  return {
     id: 'injection',
     label: `Réinjection batterie (${INJECTION_POWER_KVA} kVA)`,
     links: [{ label: 'Carte Enedis des zones en contrainte', url: ENEDIS_MAP_URL }],
+    ...verdict,
+    detail: lines.join('\n'),
   };
-  const rule = zone?.status ? ZONE_RULES[zone.status] : null;
-  const pressure = pressureText(queue);
-  const capa = capareseauParts(postesSources);
-  const outcome = injectionLevel(rule, rte, capa);
-  if (!outcome) {
-    return { ...base, level: 'watch', detail: 'Capacité d\'accueil non publiée pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
-  }
-  const sources = [
-    rule ? `Enedis (carte des zones en contrainte, données du ${zone.date})` : '',
-    rte ? `RTE (contraintes résiduelles à 3–5 ans, données du ${rte.date})` : '',
-    capa.date ? `Capareseau (RTE), données du ${capa.date}` : '',
-    pressure ? `Enedis (projets en développement, au ${queue.date})` : '',
-  ].filter(Boolean).join(' ; ');
-  const nearest = postesSources[0];
-  const isClear = outcome.level === 'ok' && !!rule;
-  const posteParts = rule ? zonePosteParts(nearest, isClear) : capa.parts;
-  const detail = [
-    rule?.text ?? '',
-    rte ? rteText(rte, nearest?.n ?? 'le plus proche') : '',
-    ...posteParts,
-    pressure,
-    `À confirmer par la demande de raccordement.${sources ? ` Sources : ${sources}.` : ''}`,
-  ].filter(Boolean).join(' ');
-  return { ...base, ...outcome, detail };
 }
 
 export function reseauxCriterion() {

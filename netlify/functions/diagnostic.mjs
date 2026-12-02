@@ -9,7 +9,7 @@ import { fetchStations } from './lib/irve.mjs';
 import { fetchElevation } from './lib/alti.mjs';
 import { nearestPostesSources } from './lib/capareseau.mjs';
 import { enedisZoneStatus, ENEDIS_ZONES_DATE } from './lib/enedis-zones.mjs';
-import { rteConstraint } from './lib/rte-contraintes.mjs';
+import { rteConstraint, rteDataDate } from './lib/rte-contraintes.mjs';
 import { queuePressure } from './lib/file-attente.mjs';
 import {
   escalateFeasibility, raccordementCriterion, reseauxCriterion, riskCriteria,
@@ -79,6 +79,7 @@ export async function handler(event) {
     injectionCriterion(postesSources, {
       zone: { status: enedisZoneStatus(site.lat, site.lon), date: ENEDIS_ZONES_DATE },
       rte: rteConstraint(postesSources[0]?.c),
+      rteDate: rteDataDate(),
       queue: queuePressure(site.citycode),
     }),
     reseauxCriterion(),

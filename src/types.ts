@@ -36,6 +36,7 @@ export interface Criterion {
   detail: string; // constat lisible (ex. "Séisme zone 2 - FAIBLE")
   consequences: Consequence[];
   links?: CriterionLink[]; // documents de référence (ex. règlement du PLU)
+  badge?: string; // libellé de verdict propre au critère (ex. « Zone saturée »)
 }
 
 export interface CriterionLink {
