@@ -73,6 +73,7 @@ function renderCriterion(c: Criterion): string {
           <span class="safi-badge safi-badge--${SEM[c.level]}"><span class="safi-badge__glyph" aria-hidden="true">${GLYPH[c.level]}</span><span>${escapeHtml(c.badge ?? LEVEL_LABEL[c.level])}</span></span>
         </div>
         <p class="crit-detail">${escapeHtml(c.detail)}</p>
+        ${c.note ? `<p class="crit-note">${escapeHtml(c.note)}</p>` : ''}
         ${tags ? `<div class="crit-tags">${tags}</div>` : ''}
         ${renderLinks(c)}
       </div>

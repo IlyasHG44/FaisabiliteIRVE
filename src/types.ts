@@ -37,6 +37,7 @@ export interface Criterion {
   consequences: Consequence[];
   links?: CriterionLink[]; // documents de référence (ex. règlement du PLU)
   badge?: string; // libellé de verdict propre au critère (ex. « Zone saturée »)
+  note?: string; // mention secondaire affichée en petit (sources, réserves)
 }
 
 export interface CriterionLink {
