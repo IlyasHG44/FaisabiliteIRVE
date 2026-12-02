@@ -74,7 +74,7 @@ export function injectionCriterion(postesSources) {
       : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${powerKw} kW`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`,
     others ? `Autres postes proches : ${others}.` : '',
     !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${nearest.tvx}.` : '',
-    nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW (applicabilité au stockage à vérifier).` : '',
+    nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW pour la production EnR — non facturée pour le stockage (constaté sur un devis Enedis).` : '',
     `À confirmer par la demande de raccordement. Source : Capareseau (RTE), données du ${nearest.u}.`,
   ];
   const detail = parts.filter(Boolean).join(' ');
