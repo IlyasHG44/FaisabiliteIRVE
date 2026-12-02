@@ -40,9 +40,10 @@ export function raccordementCriterion(postes, postesOk = true, enedisServed = tr
 
 // Réinjection batterie — verdict en 3 états, puis une ligne par source.
 // Signal principal : la carte Enedis des zones en contrainte (saturée → « Zone saturée »).
-// « À vérifier » si : zone en tension, contrainte RTE à 3–5 ans sur le poste, forte hausse du
-// stockage en file d'attente dans le département (la carte, établie pour la production, ne voit
-// pas les batteries en file : cas réel d'absence de solution en zone favorable), ou site hors carte.
+// « À vérifier » si : zone en tension, contrainte RTE à 3–5 ans sur le poste, file de stockage
+// bloquée dans le département (des batteries attendent mais aucune n'est en service : signal que
+// la carte, établie pour la production, ne voit pas — cas réels de refus et de suspension), ou
+// site hors carte.
 // La réserve S3REnR (Capareseau) est un quota de production : affichée à titre indicatif seulement.
 const fmtMw = (mw) => `${mw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW`;
 const fmtKm = (km) => `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
@@ -58,22 +59,23 @@ const ZONE_LABEL = {
 };
 const ZONES_TO_CHECK = new Set(['EN_TENSION', 'ELD']);
 
-// Forte hausse du stockage en file d'attente : ≥ 20 MW et au moins ×5 en un an.
-const SURGE_MIN_MW = 20;
-const SURGE_FACTOR = 5;
-const SURGE_FLOOR_MW = 0.5;
-const isStorageSurge = (q) => !!q && q.qs >= SURGE_MIN_MW && q.qs >= SURGE_FACTOR * Math.max(q.qs1y, SURGE_FLOOR_MW);
+// File de stockage bloquée : au moins 20 MW en attente et moins de 1 MW en service.
+const BLOCKED_QUEUE_MIN_MW = 20;
+const BLOCKED_PARK_MAX_MW = 1;
+const isQueueBlocked = (q) => !!q && q.qs >= BLOCKED_QUEUE_MIN_MW && q.ps < BLOCKED_PARK_MAX_MW;
 
 // Capareseau note parfois « Sans Objet », « 0 » ou « . » au lieu de laisser le champ vide.
 const worksText = (tvx) => String(tvx ?? '').replace(/\s+/g, ' ').trim();
 const hasWorks = (tvx) => !!worksText(tvx) && !/^(sans objet|so|-|0|\.)$/i.test(worksText(tvx));
 
+// La réserve S3REnR est un quota réservé à la production EnR : on l'affiche comme tel pour
+// qu'un « 0 MW » ne soit pas lu comme une absence de capacité pour une batterie.
 function postesLine(postes) {
   const list = postes
     .filter(p => p.dispo != null)
-    .map(p => `${p.n} ${fmtKm(p.km)} · ${fmtMw(p.dispo)}`)
-    .join(' | ');
-  return list ? `${MARK.info} Postes sources proches (réserve EnR S3REnR, indicatif pour une batterie) : ${list}` : '';
+    .map(p => `${p.n} (${fmtKm(p.km)}) : ${fmtMw(p.dispo)}`)
+    .join(' · ');
+  return list ? `${MARK.info} Postes sources proches — quota EnR restant (production uniquement, ne limite pas une batterie) : ${list}` : '';
 }
 
 function zoneLine(status) {
@@ -91,16 +93,19 @@ function rteLine(rte, posteName) {
 
 function queueLine(queue) {
   if (!queue) return '';
-  const mw = (v) => (v < 1 ? 'moins de 1 MW' : `${Math.round(v).toLocaleString('fr-FR')} MW`);
-  const trend = `${mw(queue.qs1y)} → ${mw(queue.qs)} en un an`;
-  return isStorageSurge(queue)
-    ? `${MARK.warn} File d'attente stockage (${queue.nom}) : forte hausse, ${trend} — la carte Enedis peut ne pas refléter la saturation liée aux batteries`
-    : `${MARK.ok} File d'attente stockage (${queue.nom}) : ${trend}`;
+  const mw = (v) => (v < 1 ? 'moins de 1 MW' : `${v.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} MW`);
+  const head = `File d'attente stockage (${queue.nom}) : ${mw(queue.qs)} en attente`;
+  if (isQueueBlocked(queue)) {
+    return `${MARK.warn} ${head}, aucune batterie en service dans le département — réseau probablement bloqué`;
+  }
+  const added = queue.ps - queue.ps1y;
+  const growth = added >= 1 ? ` (+${mw(added)} en un an)` : '';
+  return `${MARK.ok} ${head} · ${mw(queue.ps)} en service${growth}`;
 }
 
-function injectionVerdict(status, rte, surge) {
+function injectionVerdict(status, rte, isBlocked) {
   if (status === 'SATUREE') return { level: 'blocker', badge: 'Zone saturée', consequences: ['feasibility', 'delay'] };
-  if (!status || ZONES_TO_CHECK.has(status) || rte || surge) return { level: 'risk', badge: 'À vérifier', consequences: ['delay'] };
+  if (!status || ZONES_TO_CHECK.has(status) || rte || isBlocked) return { level: 'risk', badge: 'À vérifier', consequences: ['delay'] };
   return { level: 'ok', badge: 'Conforme', consequences: [] };
 }
 
@@ -109,7 +114,7 @@ export function injectionCriterion(postesSources, context = {}) {
   const { zone = null, rte = null, rteDate = null, queue = null } = context;
   const status = zone?.status ?? null;
   const nearest = postesSources[0];
-  const verdict = injectionVerdict(status, rte, isStorageSurge(queue));
+  const verdict = injectionVerdict(status, rte, isQueueBlocked(queue));
   const sources = [
     zone?.date ? `Enedis, carte des zones en contrainte (${zone.date})` : '',
     rteDate ? `RTE, contraintes à 3–5 ans (${rteDate})` : '',
