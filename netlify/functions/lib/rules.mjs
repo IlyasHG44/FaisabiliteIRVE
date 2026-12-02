@@ -58,8 +58,9 @@ const ZONE_RULES = {
   ELD: { level: 'watch', consequences: [], text: 'Zone non opérée par Enedis (régie locale) : capacité à vérifier auprès du gestionnaire local.' },
 };
 
-// Capareseau note parfois « Sans Objet » au lieu de laisser le champ vide.
-const hasWorks = (tvx) => !!tvx && !/^(sans objet|so|-)$/i.test(tvx.trim());
+// Capareseau note parfois « Sans Objet », « 0 » ou « . » au lieu de laisser le champ vide.
+const worksText = (tvx) => String(tvx ?? '').replace(/\s+/g, ' ').trim();
+const hasWorks = (tvx) => !!worksText(tvx) && !/^(sans objet|so|-|0|\.)$/i.test(worksText(tvx));
 
 function reserveText(p) {
   const total = p.cr != null ? `Réserve EnR (S3REnR) : ${fmtMw(p.cr)}, dont ` : 'Réserve EnR (S3REnR) : ';
@@ -67,9 +68,9 @@ function reserveText(p) {
   return `${total}${fmtMw(p.dispo)} encore disponible${p.dispo > 1 ? 's' : ''}${fill}.`;
 }
 
-// Détail Capareseau (poste proche, réserve, autres postes, travaux, quote-part).
-// withVerdict : sans statut de carte, la réserve porte aussi l'appréciation.
-function capareseauParts(postesSources, withVerdict) {
+// Détail Capareseau, utilisé seulement en repli quand la carte Enedis ne couvre pas le site :
+// réserve S3REnR (quota EnR, indicatif pour une batterie), autres postes, travaux prévus.
+function capareseauParts(postesSources) {
   const nearest = postesSources[0];
   if (!nearest || nearest.dispo == null) return { parts: [], isEnough: null, date: null };
   const isEnough = nearest.dispo >= INJECTION_POWER_MW;
@@ -82,12 +83,22 @@ function capareseauParts(postesSources, withVerdict) {
     : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${INJECTION_POWER_KVA} kVA`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`;
   const parts = [
     `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}). ${reserveText(nearest)}`,
-    withVerdict ? verdict : '',
+    verdict,
     others ? `Autres postes proches : ${others}.` : '',
-    !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${nearest.tvx}.` : '',
-    nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW pour la production EnR — non facturée pour le stockage (constaté sur un devis Enedis).` : '',
+    !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${worksText(nearest.tvx)}.` : '',
   ];
   return { parts, isEnough, date: nearest.u };
+}
+
+// Avec la carte Enedis : une phrase sur le poste, sans la réserve S3REnR (qui la contredirait
+// à tort) ; travaux prévus mentionnés seulement si la situation n'est pas favorable.
+function zonePosteParts(nearest, isClear) {
+  if (!nearest) return [];
+  if (isClear) return [`Pas de contrainte d'injection identifiée sur le poste source le plus proche (${nearest.n}, ${fmtKm(nearest.km)}).`];
+  return [
+    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}).`,
+    hasWorks(nearest.tvx) ? `Travaux prévus au poste : ${worksText(nearest.tvx)}.` : '',
+  ];
 }
 
 // Pression de la file d'attente du département : information d'anticipation, affichée
@@ -103,7 +114,7 @@ function pressureText(queue) {
   if (!isTopQuartile && !hasDoubled) return '';
   const trend = queue.qs1y >= 1
     ? `${queue.qs >= queue.qs1y ? '+' : ''}${Math.round((100 * (queue.qs - queue.qs1y)) / queue.qs1y)} % sur un an`
-    : `contre ${fmtMwInt(queue.qs1y)} il y a un an`;
+    : 'contre moins de 1 MW il y a un an';
   const rank = isTopQuartile ? ', parmi les départements les plus chargés en stockage' : '';
   return `File d'attente de raccordement (${queue.nom}) : ${fmtMwInt(queue.qs)} de stockage en attente (${trend})${rank} — forte concurrence pour la capacité d'injection : déposer la demande tôt.`;
 }
@@ -134,7 +145,7 @@ export function injectionCriterion(postesSources, context = {}) {
   };
   const rule = zone?.status ? ZONE_RULES[zone.status] : null;
   const pressure = pressureText(queue);
-  const capa = capareseauParts(postesSources, !rule && !rte);
+  const capa = capareseauParts(postesSources);
   const outcome = injectionLevel(rule, rte, capa);
   if (!outcome) {
     return { ...base, level: 'watch', detail: 'Capacité d\'accueil non publiée pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
@@ -145,11 +156,14 @@ export function injectionCriterion(postesSources, context = {}) {
     capa.date ? `Capareseau (RTE), données du ${capa.date}` : '',
     pressure ? `Enedis (projets en développement, au ${queue.date})` : '',
   ].filter(Boolean).join(' ; ');
+  const nearest = postesSources[0];
+  const isClear = outcome.level === 'ok' && !!rule;
+  const posteParts = rule ? zonePosteParts(nearest, isClear) : capa.parts;
   const detail = [
     rule?.text ?? '',
-    rte ? rteText(rte, postesSources[0]?.n ?? 'le plus proche') : '',
+    rte ? rteText(rte, nearest?.n ?? 'le plus proche') : '',
+    ...posteParts,
     pressure,
-    ...capa.parts,
     `À confirmer par la demande de raccordement.${sources ? ` Sources : ${sources}.` : ''}`,
   ].filter(Boolean).join(' ');
   return { ...base, ...outcome, detail };
