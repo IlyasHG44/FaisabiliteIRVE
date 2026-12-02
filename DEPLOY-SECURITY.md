@@ -47,5 +47,9 @@ Navigateur ── GET /api/diagnostic?q=…  ──►  Netlify Function (serveu
 ## 5. À ne jamais publier
 - Le code source (repo privé) — Netlify ne sert que `dist/` + exécute les fonctions.
 - `docs/regles-verdict.md` et `netlify/functions/lib/rules.mjs` : le cœur métier.
+- `netlify/functions/lib/enedis-zones-data.mjs` : zones de la carte Enedis des zones en contrainte
+  (Licence Ouverte, source « Enedis » + date affichées). Mise à jour : télécharger `capca.json`
+  depuis la carte dans un navigateur, puis `node scripts/convert-enedis-zones.mjs`
+  (le site bloque les robots : ne pas automatiser le téléchargement).
 - `netlify/functions/lib/capareseau-data.mjs` : jeu de données servi uniquement via la fonction
   (source Capareseau/RTE, réutilisation permise avec mention de la source — mention affichée).

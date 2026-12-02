@@ -30,3 +30,6 @@ dist-ssr
 
 # Note business interne (hors dépôt app)
 NOTE-COO.md
+
+# Données métier confidentielles (registre des retours Enedis) : jamais versionnées
+data/

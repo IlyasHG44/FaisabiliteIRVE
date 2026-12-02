@@ -8,6 +8,9 @@ import { fetchUrbanisme, fetchNature, fetchPrescriptions } from './lib/apicarto.
 import { fetchStations } from './lib/irve.mjs';
 import { fetchElevation } from './lib/alti.mjs';
 import { nearestPostesSources } from './lib/capareseau.mjs';
+import { enedisZoneStatus, ENEDIS_ZONES_DATE } from './lib/enedis-zones.mjs';
+import { rteConstraint } from './lib/rte-contraintes.mjs';
+import { queuePressure } from './lib/file-attente.mjs';
 import {
   escalateFeasibility, raccordementCriterion, reseauxCriterion, riskCriteria,
   urbanismeCriteria, natureCriterion, prescriptionCriterion, bornesCriterion, injectionCriterion,
@@ -70,9 +73,14 @@ export async function handler(event) {
   ]);
   if (!postesOk) ko.push('reseau');
 
+  const postesSources = nearestPostesSources(site.lat, site.lon);
   const built = [
     raccordementCriterion(postes, postesOk, enedisServed),
-    injectionCriterion(nearestPostesSources(site.lat, site.lon)),
+    injectionCriterion(postesSources, {
+      zone: { status: enedisZoneStatus(site.lat, site.lon), date: ENEDIS_ZONES_DATE },
+      rte: rteConstraint(postesSources[0]?.c),
+      queue: queuePressure(site.citycode),
+    }),
     reseauxCriterion(),
   ];
   if (risks) built.push(...riskCriteria(risks));
