@@ -5,8 +5,10 @@ const SUP_MONUMENT = 'AC1';
 const SUP_PPR_NATUREL = 'PM1';
 const RACC_OK = 50;
 const RACC_WATCH = 150;
-// Puissance type d'une batterie (BESS) Atlante, en MW — seuil de l'injection.
-const BESS_POWER_MW = 0.836;
+// Puissance de raccordement en injection d'un site batterie Atlante (BT, bridage statique,
+// symétrique au soutirage — cf. convention Enedis de Livarot). Au-delà de 250 kVA → HTA.
+const INJECTION_POWER_KVA = 250;
+const INJECTION_POWER_MW = INJECTION_POWER_KVA / 1000; // cos φ ≈ 1
 
 // Tout critère qui menace la faisabilité est remonté en "point d'attention".
 export function escalateFeasibility(criteria) {
@@ -55,14 +57,13 @@ function reserveText(p) {
 }
 
 export function injectionCriterion(postesSources) {
-  const powerKw = Math.round(BESS_POWER_MW * 1000);
-  const base = { id: 'injection', label: `Réinjection batterie (${powerKw} kW)` };
+  const base = { id: 'injection', label: `Réinjection batterie (${INJECTION_POWER_KVA} kVA)` };
   const nearest = postesSources[0];
   if (!nearest || nearest.dispo == null) {
     return { ...base, level: 'watch', detail: 'Réserve d\'injection non publiée pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
   }
 
-  const isEnough = nearest.dispo >= BESS_POWER_MW;
+  const isEnough = nearest.dispo >= INJECTION_POWER_MW;
   const others = postesSources.slice(1)
     .filter(p => p.dispo != null)
     .map(p => `${p.n} (${fmtKm(p.km)}, ${fmtMw(p.dispo)} dispo.)`)
@@ -70,8 +71,8 @@ export function injectionCriterion(postesSources) {
   const parts = [
     `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}). ${reserveText(nearest)}`,
     isEnough
-      ? `Suffisant pour ${powerKw} kW.`
-      : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${powerKw} kW`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`,
+      ? `Suffisant pour ${INJECTION_POWER_KVA} kVA.`
+      : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${INJECTION_POWER_KVA} kVA`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`,
     others ? `Autres postes proches : ${others}.` : '',
     !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${nearest.tvx}.` : '',
     nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW pour la production EnR — non facturée pour le stockage (constaté sur un devis Enedis).` : '',
