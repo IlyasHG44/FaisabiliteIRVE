@@ -37,35 +37,51 @@ export function raccordementCriterion(postes, postesOk = true, enedisServed = tr
   return { id: 'raccordement', label: 'Raccordement réseau', level: 'risk', detail: `Poste le plus proche à ${d} m — linéaire important.`, consequences: ['financial'] };
 }
 
-// Réinjection batterie : capacité d'accueil en injection des postes sources proches.
-// Donnée S3REnR (réservée aux EnR) → indicateur pour le stockage, jamais un verdict :
-// on ne monte donc pas en "point d'attention" (pas de conséquence 'feasibility').
+// Réinjection batterie : réserve EnR (S3REnR) des postes sources proches.
+// Cette réserve est un quota pour les projets de PRODUCTION EnR, pas la capacité
+// physique du poste : une batterie n'y est pas imputée. Une réserve épuisée n'interdit
+// donc pas le raccordement d'un stockage (cas réel : devis Enedis obtenu à Livarot,
+// réserve 1,9 MW saturée). Le critère reste un signal : jamais au-dessus de "watch".
 const fmtMw = (mw) => `${mw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW`;
 const fmtKm = (km) => `${km.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 
+// Capareseau note parfois « Sans Objet » au lieu de laisser le champ vide.
+const hasWorks = (tvx) => !!tvx && !/^(sans objet|so|-)$/i.test(tvx.trim());
+
+function reserveText(p) {
+  const total = p.cr != null ? `Réserve EnR (S3REnR) : ${fmtMw(p.cr)}, dont ` : 'Réserve EnR (S3REnR) : ';
+  const fill = p.tx ? ` (remplissage ${p.tx})` : '';
+  return `${total}${fmtMw(p.dispo)} encore disponible${p.dispo > 1 ? 's' : ''}${fill}.`;
+}
+
 export function injectionCriterion(postesSources) {
-  const base = { id: 'injection', label: `Réinjection batterie (${Math.round(BESS_POWER_MW * 1000)} kW)` };
+  const powerKw = Math.round(BESS_POWER_MW * 1000);
+  const base = { id: 'injection', label: `Réinjection batterie (${powerKw} kW)` };
   const nearest = postesSources[0];
   if (!nearest || nearest.dispo == null) {
-    return { ...base, level: 'watch', detail: 'Capacité d\'accueil en injection non disponible pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
+    return { ...base, level: 'watch', detail: 'Réserve d\'injection non publiée pour ce secteur — à vérifier auprès du gestionnaire de réseau.', consequences: [] };
   }
 
+  const isEnough = nearest.dispo >= BESS_POWER_MW;
   const others = postesSources.slice(1)
     .filter(p => p.dispo != null)
-    .map(p => `${p.n} (${fmtKm(p.km)}, ${fmtMw(p.dispo)})`)
+    .map(p => `${p.n} (${fmtKm(p.km)}, ${fmtMw(p.dispo)} dispo.)`)
     .join(', ');
   const parts = [
-    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}) — ${fmtMw(nearest.dispo)} disponibles en injection${nearest.tx ? `, remplissage ${nearest.tx}` : ''}.`,
+    `Poste source le plus proche : ${nearest.n} (${fmtKm(nearest.km)}). ${reserveText(nearest)}`,
+    isEnough
+      ? `Suffisant pour ${powerKw} kW.`
+      : `${nearest.dispo <= 0 ? 'Réserve épuisée' : `Réserve insuffisante pour ${powerKw} kW`} : c'est un quota pour la production EnR, qui n'interdit pas le raccordement d'une batterie, mais Enedis peut imposer une limitation d'injection, des travaux ou un délai.`,
     others ? `Autres postes proches : ${others}.` : '',
-    nearest.dispo <= 0 && nearest.tvx ? `Travaux prévus : ${nearest.tvx}.` : '',
+    !isEnough && hasWorks(nearest.tvx) ? `Travaux prévus : ${nearest.tvx}.` : '',
     nearest.qp != null ? `Quote-part S3REnR : ${nearest.qp.toLocaleString('fr-FR')} k€/MW (applicabilité au stockage à vérifier).` : '',
-    `Capacités réservées aux EnR : indicateur à confirmer par l'étude de raccordement. Source : Capareseau (RTE), données du ${nearest.u}.`,
+    `À confirmer par la demande de raccordement. Source : Capareseau (RTE), données du ${nearest.u}.`,
   ];
   const detail = parts.filter(Boolean).join(' ');
 
-  if (nearest.dispo <= 0) return { ...base, level: 'risk', detail, consequences: ['financial', 'delay'] };
-  if (nearest.dispo < BESS_POWER_MW) return { ...base, level: 'watch', detail, consequences: ['delay'] };
-  return { ...base, level: 'ok', detail, consequences: [] };
+  return isEnough
+    ? { ...base, level: 'ok', detail, consequences: [] }
+    : { ...base, level: 'watch', detail, consequences: ['delay'] };
 }
 
 export function reseauxCriterion() {

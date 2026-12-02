@@ -48,6 +48,7 @@ function compact(p) {
     lat: Math.round(p.Y * 1e5) / 1e5,
     lon: Math.round(p.X * 1e5) / 1e5,
     g: p.grd1?.name ?? null,
+    cr: toNumber(v.INFO_CR),     // MW de réserve EnR (S3REnR) du poste, au total
     grd: toNumber(v.GRD1_CDR),   // MW dispo sans travaux sur le poste (vue distribution)
     rte: toNumber(v.RTE_CDR),    // MW dispo vue réseau de transport
     tx: fixText(v.INFO_TX),      // taux de remplissage de la capacité réservée
